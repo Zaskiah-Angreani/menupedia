@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'detail_restaurant_screen.dart';
 import 'reservation_history_screen.dart'; // Import halaman riwayat
 import 'profile_screen.dart';
+import '../services/ai_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -162,7 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   ];
 
-  @override
+ @override
   Widget build(BuildContext context) {
     final filteredRestaurants = restaurants.where((item) {
       final matchesCategory = selectedCategory == 'Semua' || item['category'] == selectedCategory;
@@ -236,6 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // PENCARIAN
             TextField(
               onChanged: (value) {
                 setState(() {
@@ -254,63 +256,71 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 20),
-  // Fitur AI Rekomendasi Pintar buatan temanmu
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFF6B00), Color(0xFFFF8E3C)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+            
+            // FITUR AI REKOMENDASI PINTAR
+            GestureDetector(
+              onTap: () {
+                _showAiDialog(context); // Memanggil fungsi popup dialog AI saat ditekan
+              },
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFF6B00), Color(0xFFFF8E3C)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.orange.withOpacity(0.3), // Perbaikan dari withValues(alpha: 0.3) agar lebih stabil
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.orange   .withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white   .withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.auto_awesome, color: Colors.white, size: 28),
                     ),
-                    child: const Icon(Icons.auto_awesome, color: Colors.white, size: 28),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Rekomendasi Pintar AI',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Rekomendasi Pintar AI',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Temukan kuliner Medan terbaik yang cocok untuk selera kamu hari ini!',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
+                          SizedBox(height: 4),
+                          Text(
+                            'Temukan kuliner Medan terbaik yang cocok untuk selera kamu hari ini!',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 20),
+            
+            // KATEGORI
             const Text('Kategori', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
             SizedBox(
@@ -339,6 +349,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 20),
+            
+            // RESTORAN POPULER
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -384,7 +396,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.grey   .withValues(alpha: 0.1),
+                                color: Colors.grey.withOpacity(0.1),
                                 spreadRadius: 1,
                                 blurRadius: 6,
                                 offset: const Offset(0, 3),
@@ -429,7 +441,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ],
                                     ),
                                     const SizedBox(height: 4),
-                                    Text('${restaurant['category']} • ${restaurant['price']}', style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                                    // Penulisan kode yang sudah diperbaiki agar rapi
+                                    Text(
+                                      '${restaurant['category']} • ${restaurant['price']}', 
+                                      style: const TextStyle(color: Colors.grey, fontSize: 13)
+                                    ),
                                   ],
                                 ),
                               ),
@@ -444,4 +460,105 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-}
+
+  // FUNGSI DIALOG AI (Ditambahkan persis di bawah build, di dalam _HomeScreenState)
+  void _showAiDialog(BuildContext context) {
+    final TextEditingController promptController = TextEditingController();
+    bool isLoading = false;
+    String aiResult = '';
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.auto_awesome, color: Color(0xFFFF6B00)),
+                  SizedBox(width: 8),
+                  Text('Rekomendasi Pintar AI'),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text('Mau cari kuliner apa di Medan hari ini? Tanyakan ke AI:'),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: promptController,
+                      decoration: const InputDecoration(
+                        hintText: 'Contoh: Makanan berkuah hangat di Medan',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFF6B00),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: isLoading
+                          ? null
+                          : () async {
+                              if (promptController.text.trim().isEmpty) return;
+                              setStateDialog(() {
+                                isLoading = true;
+                                aiResult = '';
+                              });
+
+                              // Memanggil AiService 
+                              final response = await AiService.getRecommendations(
+                                "Berikan rekomendasi kuliner di Medan berdasarkan permintaan berikut: ${promptController.text}",
+                              );
+
+                              setStateDialog(() {
+                                isLoading = false;
+                                aiResult = response;
+                              });
+                            },
+                      child: isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Text('Minta Rekomendasi AI'),
+                    ),
+                    const SizedBox(height: 16),
+                    if (aiResult.isNotEmpty) ...[
+                      const Text(
+                        'Hasil Rekomendasi:',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(aiResult),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Tutup', style: TextStyle(color: Colors.grey)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+} // <-- Kurung kurawal akhir dari class _HomeScreenState
