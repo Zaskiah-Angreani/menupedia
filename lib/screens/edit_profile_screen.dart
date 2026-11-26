@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_text_styles.dart';
+import '../widgets/custom_text_field.dart';
+import '../widgets/primary_button.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final String initialName;
@@ -29,22 +32,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
-
-    _nameController = TextEditingController(
-      text: widget.initialName,
-    );
-
-    _emailController = TextEditingController(
-      text: widget.initialEmail,
-    );
-
-    _phoneController = TextEditingController(
-      text: widget.initialPhone,
-    );
-
-    _cityController = TextEditingController(
-      text: widget.initialCity,
-    );
+    _nameController = TextEditingController(text: widget.initialName);
+    _emailController = TextEditingController(text: widget.initialEmail);
+    _phoneController = TextEditingController(text: widget.initialPhone);
+    _cityController = TextEditingController(text: widget.initialCity);
   }
 
   @override
@@ -53,7 +44,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _cityController.dispose();
-
     super.dispose();
   }
 
@@ -73,195 +63,76 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Foto Profil
               const Center(
                 child: CircleAvatar(
                   radius: 40,
                   backgroundColor: Color(0xFFFF6B00),
-                  child: Icon(
-                    Icons.person,
-                    size: 50,
-                    color: Colors.white,
-                  ),
+                  child: Icon(Icons.person, size: 50, color: Colors.white),
                 ),
               ),
-
               const SizedBox(height: 24),
-
-              // Nama Lengkap
-              const Text(
-                'Nama Lengkap',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-
+              const Text('Nama Lengkap', style: AppTextStyles.bodyBold),
               const SizedBox(height: 8),
-
-              TextFormField(
+              CustomTextField(
                 controller: _nameController,
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.person_outline),
-                  filled: true,
-                  fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Nama tidak boleh kosong!';
-                  }
-                  return null;
-                },
+                prefixIcon: Icons.person_outline,
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? 'Nama tidak boleh kosong!'
+                    : null,
               ),
-
               const SizedBox(height: 20),
-
-              // Email
-              const Text(
-                'Email',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-
+              const Text('Email', style: AppTextStyles.bodyBold),
               const SizedBox(height: 8),
-
-              TextFormField(
+              CustomTextField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  filled: true,
-                  fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
+                prefixIcon: Icons.email_outlined,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Email tidak boleh kosong!';
                   }
-
                   if (!value.trim().contains('@')) {
                     return 'Masukkan email yang valid!';
                   }
-
                   return null;
                 },
               ),
-
               const SizedBox(height: 20),
-
-              // Nomor Handphone
-              const Text(
-                'Nomor Handphone',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-
+              const Text('Nomor Handphone', style: AppTextStyles.bodyBold),
               const SizedBox(height: 8),
-
-              TextFormField(
+              CustomTextField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.phone_outlined),
-                  hintText: 'Belum diisi',
-                  filled: true,
-                  fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Nomor HP tidak boleh kosong!';
-                  }
-
-                  return null;
-                },
+                prefixIcon: Icons.phone_outlined,
+                hintText: 'Belum diisi',
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? 'Nomor HP tidak boleh kosong!'
+                    : null,
               ),
-
               const SizedBox(height: 20),
-
-              // Kota Asal
-              const Text(
-                'Kota Asal',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-
+              const Text('Kota Asal', style: AppTextStyles.bodyBold),
               const SizedBox(height: 8),
-
-              TextFormField(
+              CustomTextField(
                 controller: _cityController,
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.location_city_outlined),
-                  hintText: 'Belum diisi',
-                  filled: true,
-                  fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Kota asal tidak boleh kosong!';
-                  }
-
-                  return null;
-                },
+                prefixIcon: Icons.location_city_outlined,
+                hintText: 'Belum diisi',
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? 'Kota asal tidak boleh kosong!'
+                    : null,
               ),
-
               const SizedBox(height: 32),
-
-              // Tombol Simpan
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFF6B00),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(
-                    double.infinity,
-                    50,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+              PrimaryButton(
+                text: 'Simpan Perubahan',
                 onPressed: () {
                   if (_formKey.currentState!.validate()) {
-                    final updatedProfile = {
+                    Navigator.pop(context, {
                       'name': _nameController.text.trim(),
                       'email': _emailController.text.trim(),
                       'phone': _phoneController.text.trim(),
                       'city': _cityController.text.trim(),
-                    };
-
-                    Navigator.pop(
-                      context,
-                      updatedProfile,
-                    );
+                    });
                   }
                 },
-                child: const Text(
-                  'Simpan Perubahan',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
               ),
             ],
           ),

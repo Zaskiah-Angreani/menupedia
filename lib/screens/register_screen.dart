@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
+import '../widgets/custom_text_field.dart';
+import '../widgets/primary_button.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -37,7 +39,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email: email,
         password: _passwordController.text,
       );
-      await auth.logout(); // user login manual setelah mendaftar
+      await auth.logout();
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -79,13 +81,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      TextFormField(
+                      CustomTextField(
                         controller: _nameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Nama Lengkap',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.person),
-                        ),
+                        labelText: 'Nama Lengkap',
+                        prefixIcon: Icons.person,
+                        outlined: true,
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
                             return 'Nama tidak boleh kosong';
@@ -94,15 +94,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         },
                       ),
                       const SizedBox(height: 16),
-                      TextFormField(
+                      CustomTextField(
                         controller: _emailController,
+                        labelText: 'Email',
+                        hintText: '@gmail.com',
+                        prefixIcon: Icons.email,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          hintText: '@gmail.com',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.email),
-                        ),
+                        outlined: true,
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
                             return 'Email tidak boleh kosong';
@@ -114,15 +112,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         },
                       ),
                       const SizedBox(height: 16),
-                      TextFormField(
+                      CustomTextField(
                         controller: _passwordController,
+                        labelText: 'Password',
+                        helperText: 'Minimal 8 karakter/angka',
+                        prefixIcon: Icons.lock,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Password',
-                          helperText: 'Minimal 8 karakter/angka',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.lock),
-                        ),
+                        outlined: true,
                         validator: (value) {
                           if (value == null || value.isEmpty) {
                             return 'Password tidak boleh kosong';
@@ -134,28 +130,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         },
                       ),
                       const SizedBox(height: 24),
-                      ElevatedButton(
-                        onPressed: _isLoading ? null : _register,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFF6B00),
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                            : const Text(
-                          'REGISTRASI',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      PrimaryButton(
+                        text: 'REGISTRASI',
+                        isLoading: _isLoading,
+                        onPressed: _register,
                       ),
                     ],
                   ),
