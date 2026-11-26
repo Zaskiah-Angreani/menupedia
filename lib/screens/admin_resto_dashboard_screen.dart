@@ -163,10 +163,11 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
   Widget build(BuildContext context) {
     final resto = _currentRestaurant;
     final restoName = resto?['name']?.toString() ?? 'Restoran Tidak Dikenal';
-    final restoCategory = resto?['category']?.toString() ?? '-';
+    final restoCategory = resto?['category']?.toString() ?? '';
     final reservations = _myReservations;
 
     return Scaffold(
+      backgroundColor: Colors.grey[100],
       appBar: AppBar(
         title: const Text('Dashboard Admin Resto',
             style: AppTextStyles.appBarTitle),
@@ -186,37 +187,49 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFF6B00), Color(0xFFFF8E3C)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    restoName,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'ID: ${widget.restaurantId} • Kategori: $restoCategory',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                ],
+            // Header nama resto langsung di atas tanpa kotak blok
+            Text(
+              'KELOLA RESTORAN',
+              style: AppTextStyles.caption.copyWith(
+                color: const Color(0xFFFF6B00),
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.2,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 4),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 6,
+              children: [
+                Text(
+                  restoName,
+                  style: AppTextStyles.heading1.copyWith(
+                    fontSize: 22,
+                    color: Colors.black87,
+                  ),
+                ),
+                if (restoCategory.isNotEmpty)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF6B00).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      restoCategory,
+                      style: AppTextStyles.caption.copyWith(
+                        color: const Color(0xFFFF6B00),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+
+            // Kotak switch status reservasi / full booked
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -266,16 +279,13 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
               ),
             ),
             const SizedBox(height: 24),
+
             Text(
               'Daftar Reservasi Masuk (${reservations.length})',
               style: AppTextStyles.heading2,
             ),
-            const SizedBox(height: 4),
-            const Text(
-              'Diurutkan berdasarkan waktu pemesanan terawal (First-Come, First-Served)',
-              style: AppTextStyles.caption,
-            ),
             const SizedBox(height: 12),
+
             reservations.isEmpty
                 ? const Center(
                     child: Padding(
@@ -297,6 +307,7 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
                       final queueOrder = index + 1;
 
                       return Card(
+                        color: Colors.white,
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
