@@ -1,203 +1,36 @@
 import 'package:flutter/material.dart';
+import '../models/restaurant_store.dart';
 import '../services/auth_service.dart';
+import '../widgets/app_text_styles.dart';
+import '../widgets/custom_text_field.dart';
 import 'login_screen.dart';
 
 class AdminScreen extends StatefulWidget {
-  final List<dynamic>? restaurants;
-
-  const AdminScreen({
-    super.key,
-    this.restaurants,
-  });
+  const AdminScreen({super.key});
 
   @override
   State<AdminScreen> createState() => _AdminScreenState();
 }
 
 class _AdminScreenState extends State<AdminScreen> {
-  late List<dynamic> _restaurantList;
-
-  @override
-  void initState() {
-    super.initState();
-    _restaurantList = widget.restaurants ?? [
-      {
-        'id': 'resto_01',
-        'name': 'Soto Medan Kesawan',
-        'category': 'Nusantara',
-        'price': 'Rp25k - Rp50k',
-        'rating': '4.8',
-        'image': 'assets/images/sotokesawan2.jpg',
-        'isFullBooked': false,
-        'menus': [
-          {'name': 'Soto Udang Kesawan', 'price': 35000},
-          {'name': 'Soto Daging Sapi', 'price': 32000},
-          {'name': 'Soto Ayam Kampung', 'price': 28000},
-          {'name': 'Es Teh Manis', 'price': 5000},
-          {'name': 'Teh Tawar Hangat', 'price': 3000},
-        ],
-      },
-      {
-        'id': 'resto_02',
-        'name': 'Bihun Bebek Asie Medan',
-        'category': 'Nusantara',
-        'price': 'Rp40k - Rp95k',
-        'rating': '4.9',
-        'image': 'assets/images/bihunbebek.jpg',
-        'isFullBooked': false,
-        'menus': [
-          {'name': 'Bihun Bebek Kuah Herbal Spesial', 'price': 75000},
-          {'name': 'Bihun Bebek Setengah Porsi', 'price': 45000},
-          {'name': 'Sup Daging Bebek Polos', 'price': 70000},
-          {'name': 'Teh Manis Hangat', 'price': 5000},
-          {'name': 'Air Mineral', 'price': 5000},
-        ],
-      },
-      {
-        'id': 'resto_03',
-        'name': 'Tip Top Restaurant Medan',
-        'category': 'Western',
-        'price': 'Rp40k - Rp120k',
-        'rating': '4.7',
-        'image': 'assets/images/tiptop.png',
-        'isFullBooked': false,
-        'menus': [
-          {'name': 'Biterballen Klasik Tip Top', 'price': 45000},
-          {'name': 'Oxtail Soup (Sup Buntut Sapi)', 'price': 95000},
-          {'name': 'Chicken Steak Classic', 'price': 65000},
-          {'name': 'Es Soda Gembira', 'price': 25000},
-          {'name': 'Lemon Tea', 'price': 18000},
-        ],
-      },
-      {
-        'id': 'resto_04',
-        'name': 'The Stage Cafe & Resto Medan',
-        'category': 'Western',
-        'price': 'Rp30k - Rp90k',
-        'rating': '4.6',
-        'image': 'assets/images/thestage.jpg',
-        'isFullBooked': false,
-        'menus': [
-          {'name': 'Mushroom Cream Soup', 'price': 35000},
-          {'name': 'Aglio Olio Smoked Beef', 'price': 48000},
-          {'name': 'Chicken Parmigiana', 'price': 62000},
-          {'name': 'Lychee Tea Refreshment', 'price': 25000},
-          {'name': 'Mineral Water', 'price': 8000},
-        ],
-      },
-      {
-        'id': 'resto_05',
-        'name': 'Ta Wan Restaurant Sun Plaza Medan',
-        'category': 'Asian',
-        'price': 'Rp30k - Rp85k',
-        'rating': '4.8',
-        'image': 'assets/images/tawan.webp',
-        'isFullBooked': false,
-        'menus': [
-          {'name': 'Bubur Spesial Century Egg & Ayam', 'price': 35000},
-          {'name': 'Mie Hongkong Daging Sapi', 'price': 52000},
-          {'name': 'Udang Goreng Tepung Asam Manis', 'price': 68000},
-          {'name': 'Chinese Tea (Pot)', 'price': 15000},
-          {'name': 'Es Jeruk Mandarin', 'price': 22000},
-        ],
-      },
-      {
-        'id': 'resto_06',
-        'name': 'Gyukaku Japanese BBQ Medan',
-        'category': 'Asian',
-        'price': 'Rp150k - Rp350k',
-        'rating': '4.9',
-        'image': 'assets/images/gyukaku.jpg',
-        'isFullBooked': false,
-        'menus': [
-          {'name': 'Standard Buffet Package', 'price': 238000},
-          {'name': 'Gyu-Kaku Karubi (Beef)', 'price': 65000},
-          {'name': 'King Karubi', 'price': 85000},
-          {'name': 'Ocha Cold Refill', 'price': 15000},
-          {'name': 'Lemonade Squash', 'price': 28000},
-        ],
-      },
-      {
-        'id': 'resto_07',
-        'name': 'Re Juve Healthy Bar Medan',
-        'category': 'Healthy',
-        'price': 'Rp40k - Rp85k',
-        'rating': '4.8',
-        'image': 'assets/images/rejuve.jpg',
-        'isFullBooked': false,
-        'menus': [
-          {'name': 'Glory Green Cold-Pressed Juice', 'price': 55000},
-          {'name': 'Iis Happy Green Juice', 'price': 55000},
-          {'name': 'Ultimate Golden Clarify', 'price': 60000},
-          {'name': 'Tropical Turmeric Shot', 'price': 30000},
-          {'name': 'Detox Green Water', 'price': 35000},
-        ],
-      },
-      {
-        'id': 'resto_08',
-        'name': 'Suisse Bakery & Cafe Medan',
-        'category': 'Healthy',
-        'price': 'Rp15k - Rp50k',
-        'rating': '4.7',
-        'image': 'assets/images/tabona.jpg',
-        'isFullBooked': false,
-        'menus': [
-          {'name': 'Whole Wheat Bread Loaf', 'price': 28000},
-          {'name': 'Chicken Salad Sandwich Wheat', 'price': 35000},
-          {'name': 'Avocado Toast Whole Grain', 'price': 38000},
-          {'name': 'Fresh Carrot Juice', 'price': 22000},
-          {'name': 'Mineral Water Organic', 'price': 8000},
-        ],
-      },
-      {
-        'id': 'resto_09',
-        'name': 'Lontong Kak Lin Medan',
-        'category': 'Nusantara',
-        'price': 'Rp15k - Rp35k',
-        'rating': '4.8',
-        'image': 'assets/images/lontong.jpg',
-        'isFullBooked': false,
-        'menus': [
-          {'name': 'Lontong Sayur Komplit Medan', 'price': 22000},
-          {'name': 'Lontong Pecel Lele/Ayam', 'price': 25000},
-          {'name': 'Nasi Sayur Medan', 'price': 20000},
-          {'name': 'Es Jeruk Peras Murni', 'price': 8000},
-          {'name': 'Kopi Hitam Tradisional', 'price': 10000},
-        ],
-      },
-      {
-        'id': 'resto_10',
-        'name': 'Merdeka Walk Bistro',
-        'category': 'Western',
-        'price': 'Rp35k - Rp100k',
-        'rating': '4.6',
-        'image': 'assets/images/merdekawalk.jpg',
-        'isFullBooked': false,
-        'menus': [
-          {'name': 'Sirloin Steak Lokal', 'price': 85000},
-          {'name': 'Chicken Cordon Bleu', 'price': 65000},
-          {'name': 'Spaghetti Bolognese', 'price': 50000},
-          {'name': 'Milkshake Chocolate', 'price': 30000},
-          {'name': 'Mineral Water', 'price': 7000},
-        ],
-      },
-    ];
-  }
+  List<RestaurantMap> get _restaurantList => RestaurantStore.restaurants;
 
   Future<void> _logout() async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Keluar'),
-        content: const Text('Yakin ingin keluar dari akun admin?'),
+        title: const Text('Keluar', style: AppTextStyles.heading2),
+        content: const Text('Yakin ingin keluar dari akun admin?',
+            style: AppTextStyles.body),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+            child: const Text('Batal', style: AppTextStyles.caption),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Keluar', style: TextStyle(color: Colors.red)),
+            child: Text('Keluar',
+                style: AppTextStyles.bodyBold.copyWith(color: Colors.red)),
           ),
         ],
       ),
@@ -214,115 +47,205 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
-  void _showRestaurantDialog({Map<String, dynamic>? restaurant}) {
+  void _showRestaurantDialog({RestaurantMap? restaurant}) {
     final isEditing = restaurant != null;
-    final nameController = TextEditingController(text: restaurant?['name'] ?? '');
-    final categoryController = TextEditingController(text: restaurant?['category'] ?? '');
-    final menuNameController = TextEditingController();
-    final menuPriceController = TextEditingController();
+    final nameController =
+        TextEditingController(text: restaurant?['name'] ?? '');
+
+    const List<String> categoryOptions = [
+      'Nusantara',
+      'Western',
+      'Asian',
+      'Healthy',
+    ];
+
+    String selectedCategory = categoryOptions.firstWhere(
+      (cat) =>
+          cat.toLowerCase() ==
+          (restaurant?['category'] ?? '').toString().trim().toLowerCase(),
+      orElse: () => 'Nusantara',
+    );
+
+    final List<dynamic> existingMenus = restaurant?['menus'] ?? [];
+    final List<TextEditingController> menuNameControllers = List.generate(
+      5,
+      (i) => TextEditingController(
+        text: i < existingMenus.length
+            ? existingMenus[i]['name'].toString()
+            : '',
+      ),
+    );
+    final List<TextEditingController> menuPriceControllers = List.generate(
+      5,
+      (i) => TextEditingController(
+        text: i < existingMenus.length
+            ? existingMenus[i]['price'].toString()
+            : '',
+      ),
+    );
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(isEditing ? 'Edit Restoran' : 'Tambah Restoran & Menu Baru'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Restoran',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: categoryController,
-                decoration: const InputDecoration(
-                  labelText: 'Kategori Kuliner (misal: Nusantara)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (!isEditing) ...[
-                const SizedBox(height: 16),
-                const Divider(),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Menu Utama Restoran:', style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: menuNameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Nama Menu / Hidangan',
-                    hintText: 'Contoh: Nasi Goreng Special',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: menuPriceController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Harga Menu (Rp)',
-                    hintText: 'Contoh: 25000',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF6B00),
-              foregroundColor: Colors.white,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: Text(
+              isEditing
+                  ? 'Edit Restoran & 5 Menu'
+                  : 'Tambah Restoran & Menu Baru',
+              style: AppTextStyles.heading2,
             ),
-            onPressed: () {
-              if (nameController.text.isNotEmpty && categoryController.text.isNotEmpty) {
-                final parsedPrice = int.tryParse(menuPriceController.text) ?? 20000;
-                final menuName = menuNameController.text.isNotEmpty
-                    ? menuNameController.text
-                    : 'Menu Utama Restoran';
-
-                setState(() {
-                  if (isEditing) {
-                    final index = _restaurantList.indexWhere((r) => r['id'] == restaurant['id']);
-                    if (index != -1) {
-                      _restaurantList[index] = {
-                        ..._restaurantList[index],
-                        'name': nameController.text,
-                        'category': categoryController.text,
-                      };
-                    }
-                  } else {
-                    _restaurantList.add({
-                      'id': 'resto_${DateTime.now().millisecondsSinceEpoch}',
-                      'name': nameController.text,
-                      'category': categoryController.text,
-                      'price': 'Rp20k - Rp75k',
-                      'rating': '4.5',
-                      'image': 'assets/images/tiptop.png',
-                      'isFullBooked': false,
-                      'menus': [
-                        {'name': menuName, 'price': parsedPrice},
-                        {'name': 'Es Teh Manis', 'price': 5000},
-                      ],
-                    });
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CustomTextField(
+                      controller: nameController,
+                      labelText: 'Nama Restoran',
+                      outlined: true,
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedCategory,
+                      style: AppTextStyles.body,
+                      decoration: InputDecoration(
+                        labelText: 'Kategori Kuliner',
+                        labelStyle: AppTextStyles.body,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      items: categoryOptions.map((cat) {
+                        return DropdownMenuItem<String>(
+                          value: cat,
+                          child: Text(cat),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => selectedCategory = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    const Text(
+                      'Daftar 5 Menu Hidangan:',
+                      style: AppTextStyles.bodyBold,
+                    ),
+                    const SizedBox(height: 10),
+                    ...List.generate(5, (index) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10.0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: CustomTextField(
+                                controller: menuNameControllers[index],
+                                labelText: 'Menu ${index + 1}',
+                                outlined: true,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 2,
+                              child: CustomTextField(
+                                controller: menuPriceControllers[index],
+                                labelText: 'Harga (Rp)',
+                                keyboardType: TextInputType.number,
+                                outlined: true,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal', style: AppTextStyles.caption),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF6B00),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () {
+                  if (nameController.text.trim().isEmpty) {
+                    return;
                   }
-                });
-                Navigator.pop(context);
-              }
-            },
-            child: Text(isEditing ? 'Simpan' : 'Tambah Restoran'),
-          ),
-        ],
+
+                  final List<RestaurantMap> updatedMenus = [];
+                  for (int i = 0; i < 5; i++) {
+                    final mName = menuNameControllers[i].text.trim();
+                    final mPrice =
+                        int.tryParse(menuPriceControllers[i].text.trim()) ?? 0;
+                    if (mName.isNotEmpty) {
+                      updatedMenus.add({
+                        'name': mName,
+                        'price': mPrice > 0 ? mPrice : 15000,
+                      });
+                    }
+                  }
+
+                  setState(() {
+                    if (isEditing) {
+                      final index = _restaurantList
+                          .indexWhere((r) => r['id'] == restaurant['id']);
+                      if (index != -1) {
+                        _restaurantList[index] = {
+                          ..._restaurantList[index],
+                          'name': nameController.text.trim(),
+                          'category': selectedCategory,
+                          'menus': updatedMenus,
+                        };
+                      }
+                    } else {
+                      _restaurantList.add({
+                        'id': 'resto_${DateTime.now().millisecondsSinceEpoch}',
+                        'name': nameController.text.trim(),
+                        'category': selectedCategory,
+                        'price': 'Rp20k - Rp75k',
+                        'rating': '4.5',
+                        'image': 'assets/images/tiptop.png',
+                        'isFullBooked': false,
+                        'menus': updatedMenus.isNotEmpty
+                            ? updatedMenus
+                            : [
+                                {
+                                  'name': 'Menu Spesial Restoran',
+                                  'price': 25000
+                                },
+                                {'name': 'Es Teh Manis', 'price': 5000},
+                              ],
+                      });
+                    }
+                  });
+
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(isEditing
+                          ? 'Perubahan restoran & menu berhasil disimpan!'
+                          : 'Restoran baru berhasil ditambahkan!'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                },
+                child: Text(isEditing ? 'Simpan' : 'Tambah Restoran',
+                    style: AppTextStyles.button),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -331,22 +254,24 @@ class _AdminScreenState extends State<AdminScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus Restoran'),
-        content: Text('Apakah kamu yakin ingin menghapus "$name"?'),
+        title: const Text('Hapus Restoran', style: AppTextStyles.heading2),
+        content: Text('Apakah kamu yakin ingin menghapus "$name"?',
+            style: AppTextStyles.body),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+            child: const Text('Batal', style: AppTextStyles.caption),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () {
               setState(() {
                 _restaurantList.removeWhere((r) => r['id'] == id);
               });
               Navigator.pop(context);
             },
-            child: const Text('Hapus'),
+            child: const Text('Hapus', style: AppTextStyles.button),
           ),
         ],
       ),
@@ -357,7 +282,8 @@ class _AdminScreenState extends State<AdminScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Admin Panel Kuliner', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Admin Panel Kuliner',
+            style: AppTextStyles.appBarTitle),
         backgroundColor: const Color(0xFFFF6B00),
         foregroundColor: Colors.white,
         elevation: 0,
@@ -390,23 +316,28 @@ class _AdminScreenState extends State<AdminScreen> {
                 children: [
                   const Text(
                     'Selamat Datang, Admin! 🚀',
-                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Kelola daftar 10 restoran dan menu kuliner dengan cepat melalui panel ini.',
+                    'Kelola daftar restoran dan menu kuliner dengan cepat melalui panel ini.',
                     style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   const SizedBox(height: 16),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       'Total Restoran Terdaftar: ${_restaurantList.length}',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                      style: AppTextStyles.bodyBold
+                          .copyWith(color: Colors.white),
                     ),
                   ),
                 ],
@@ -415,7 +346,7 @@ class _AdminScreenState extends State<AdminScreen> {
             const SizedBox(height: 24),
             const Text(
               'Daftar Restoran & Menu',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+              style: AppTextStyles.heading2,
             ),
             const SizedBox(height: 12),
             _restaurantList.isEmpty
@@ -424,9 +355,11 @@ class _AdminScreenState extends State<AdminScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 32),
                       child: Column(
                         children: [
-                          Icon(Icons.restaurant_menu, size: 48, color: Colors.grey.shade400),
+                          Icon(Icons.restaurant_menu,
+                              size: 48, color: Colors.grey.shade400),
                           const SizedBox(height: 8),
-                          Text('Belum ada data restoran', style: TextStyle(color: Colors.grey.shade600)),
+                          const Text('Belum ada data restoran',
+                              style: AppTextStyles.caption),
                         ],
                       ),
                     ),
@@ -454,7 +387,8 @@ class _AdminScreenState extends State<AdminScreen> {
                           ],
                         ),
                         child: ExpansionTile(
-                          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          tilePadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 4),
                           leading: ClipRRect(
                             borderRadius: BorderRadius.circular(8),
                             child: Image.asset(
@@ -462,32 +396,38 @@ class _AdminScreenState extends State<AdminScreen> {
                               width: 50,
                               height: 50,
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => Container(
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Container(
                                 width: 50,
                                 height: 50,
                                 color: Colors.orange.shade100,
-                                child: const Icon(Icons.restaurant, color: Color(0xFFFF6B00)),
+                                child: const Icon(Icons.restaurant,
+                                    color: Color(0xFFFF6B00)),
                               ),
                             ),
                           ),
                           title: Text(
                             resto['name'] ?? '',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            style: AppTextStyles.cardTitle,
                           ),
                           subtitle: Text(
                             'Kategori: ${resto['category']} | ${menus.length} Menu',
-                            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                            style: AppTextStyles.caption,
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.edit_rounded, color: Colors.blue, size: 20),
-                                onPressed: () => _showRestaurantDialog(restaurant: resto),
+                                icon: const Icon(Icons.edit_rounded,
+                                    color: Colors.blue, size: 20),
+                                onPressed: () =>
+                                    _showRestaurantDialog(restaurant: resto),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete_rounded, color: Colors.redAccent, size: 20),
-                                onPressed: () => _confirmDelete(resto['id'], resto['name']),
+                                icon: const Icon(Icons.delete_rounded,
+                                    color: Colors.redAccent, size: 20),
+                                onPressed: () =>
+                                    _confirmDelete(resto['id'], resto['name']),
                               ),
                             ],
                           ),
@@ -500,20 +440,23 @@ class _AdminScreenState extends State<AdminScreen> {
                                 children: [
                                   const Text(
                                     'Daftar Menu Hidangan:',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    style: AppTextStyles.bodyBold,
                                   ),
                                   const SizedBox(height: 6),
                                   ...((menus as Iterable).map((m) => Padding(
-                                        padding: const EdgeInsets.symmetric(vertical: 2.0),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 2.0),
                                         child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
                                           children: [
-                                            Text('• ${m['name']}', style: const TextStyle(fontSize: 13)),
+                                            Text('• ${m['name']}',
+                                                style: AppTextStyles.body),
                                             Text('Rp ${m['price']}',
-                                                style: const TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Color(0xFFFF6B00))),
+                                                style: AppTextStyles.bodyBold
+                                                    .copyWith(
+                                                        color: const Color(
+                                                            0xFFFF6B00))),
                                           ],
                                         ),
                                       ))),
@@ -533,7 +476,7 @@ class _AdminScreenState extends State<AdminScreen> {
         backgroundColor: const Color(0xFFFF6B00),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
-        label: const Text('Tambah Restoran', style: TextStyle(fontWeight: FontWeight.bold)),
+        label: const Text('Tambah Restoran', style: AppTextStyles.button),
       ),
     );
   }
