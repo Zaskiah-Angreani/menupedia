@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_text_styles.dart';
+import '../widgets/primary_button.dart';
 import 'reservation_form_screen.dart';
+
+typedef MenuItem = Map<String, dynamic>;
 
 class DetailRestaurantScreen extends StatefulWidget {
   final Map<String, dynamic> restaurant;
-  final Function(Map<String, dynamic>) onReservationAdded; // Callback untuk kirim data reservasi
+  final Function(Map<String, dynamic>) onReservationAdded;
+  final VoidCallback onNavigateToHistory;
 
   const DetailRestaurantScreen({
     super.key,
     required this.restaurant,
     required this.onReservationAdded,
+    required this.onNavigateToHistory,
   });
 
   @override
@@ -16,12 +22,12 @@ class DetailRestaurantScreen extends StatefulWidget {
 }
 
 class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
-  late List<Map<String, dynamic>> menuList;
+  late List<MenuItem> menuList;
 
   @override
   void initState() {
     super.initState();
-    menuList = List<Map<String, dynamic>>.from(
+    menuList = List<MenuItem>.from(
       widget.restaurant['menus'].map((menu) => {
             'name': menu['name'],
             'price': menu['price'],
@@ -41,7 +47,7 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
 
   void _showOrderReceipt(
       BuildContext context,
-      List<Map<String, dynamic>> items,
+      List<MenuItem> items,
       double grandTotal,
       double subtotal,
       double tax,
@@ -77,14 +83,8 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Rincian Pesanan',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              Text(
-                widget.restaurant['name'],
-                style: const TextStyle(color: Colors.grey, fontSize: 13),
-              ),
+              const Text('Rincian Pesanan', style: AppTextStyles.heading2),
+              Text(widget.restaurant['name'], style: AppTextStyles.caption),
               const Divider(height: 24),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 200),
@@ -97,17 +97,17 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4.0),
                       child: Row(
-                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
                             child: Text(
                               '${item['qty']}x ${item['name']}',
-                              style: const TextStyle(fontSize: 14),
+                              style: AppTextStyles.body,
                             ),
                           ),
                           Text(
                             'Rp ${itemTotal.toStringAsFixed(0)}',
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                            style: AppTextStyles.bodyBold,
                           ),
                         ],
                       ),
@@ -119,54 +119,50 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Subtotal'),
-                  Text('Rp ${subtotal.toStringAsFixed(0)}'),
+                  const Text('Subtotal', style: AppTextStyles.body),
+                  Text('Rp ${subtotal.toStringAsFixed(0)}',
+                      style: AppTextStyles.body),
                 ],
               ),
               const SizedBox(height: 4),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Pajak (10%)'),
-                  Text('Rp ${tax.toStringAsFixed(0)}'),
+                  const Text('Pajak (10%)', style: AppTextStyles.body),
+                  Text('Rp ${tax.toStringAsFixed(0)}',
+                      style: AppTextStyles.body),
                 ],
               ),
               const SizedBox(height: 4),
               Row(
-               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Biaya Layanan'),
-                  Text('Rp ${service.toStringAsFixed(0)}'),
+                  const Text('Biaya Layanan', style: AppTextStyles.body),
+                  Text('Rp ${service.toStringAsFixed(0)}',
+                      style: AppTextStyles.body),
                 ],
               ),
               const Divider(height: 16),
               Row(
-               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Total Pembayaran', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Text('Total Pembayaran', style: AppTextStyles.cardTitle),
                   Text(
                     'Rp ${grandTotal.toStringAsFixed(0)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFFFF6B00)),
+                    style: AppTextStyles.cardTitle
+                        .copyWith(color: const Color(0xFFFF6B00)),
                   ),
                 ],
               ),
               const SizedBox(height: 24),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFF6B00),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+              PrimaryButton(
+                text: 'Konfirmasi Pembayaran',
                 onPressed: () {
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Pesanan berhasil dibuat!')),
                   );
                 },
-                child: const Text('Konfirmasi Pembayaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -177,11 +173,16 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
 
   @override
   Widget build(BuildContext context) {
-    int totalItems = menuList.fold(0, (sum, item) => sum + (item['qty'] as int));
-    double subtotal = menuList.fold(0.0, (sum, item) => sum + (item['price'] * item['qty']));
+    int totalItems =
+        menuList.fold(0, (sum, item) => sum + (item['qty'] as int));
+    double subtotal = menuList.fold(
+        0.0, (sum, item) => sum + (item['price'] * item['qty']));
     double tax = subtotal * 0.10;
     double service = subtotal > 0 ? 5000.0 : 0.0;
     double grandTotal = subtotal + tax + service;
+
+    final bool isFullBooked =
+        (widget.restaurant['isFullBooked'] as bool?) ?? false;
 
     return Scaffold(
       body: CustomScrollView(
@@ -196,7 +197,9 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => Container(
                   color: Colors.grey[300],
-                  child: const Center(child: Icon(Icons.restaurant, size: 64, color: Colors.grey)),
+                  child: const Center(
+                      child: Icon(Icons.restaurant,
+                          size: 64, color: Colors.grey)),
                 ),
               ),
             ),
@@ -213,16 +216,17 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                       Expanded(
                         child: Text(
                           widget.restaurant['name'],
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                          style: AppTextStyles.heading1,
                         ),
                       ),
                       Row(
                         children: [
-                          const Icon(Icons.star, color: Colors.amber, size: 20),
+                          const Icon(Icons.star,
+                              color: Colors.amber, size: 20),
                           const SizedBox(width: 4),
                           Text(
                             widget.restaurant['rating'],
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            style: AppTextStyles.cardTitle,
                           ),
                         ],
                       ),
@@ -231,13 +235,10 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                   const SizedBox(height: 6),
                   Text(
                     '${widget.restaurant['category']} • ${widget.restaurant['price']}',
-                    style: const TextStyle(color: Colors.grey, fontSize: 14),
+                    style: AppTextStyles.caption,
                   ),
                   const Divider(height: 32),
-                  const Text(
-                    'Menu Pilihan',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
+                  const Text('Menu Pilihan', style: AppTextStyles.heading2),
                   const SizedBox(height: 12),
                   ListView.builder(
                     shrinkWrap: true,
@@ -253,7 +254,7 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.grey   .withValues(alpha: 0.08),
+                              color: Colors.grey.withValues(alpha: 0.08),
                               spreadRadius: 1,
                               blurRadius: 4,
                               offset: const Offset(0, 2),
@@ -267,14 +268,13 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    menu['name'],
-                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                                  ),
+                                  Text(menu['name'],
+                                      style: AppTextStyles.bodyBold),
                                   const SizedBox(height: 4),
                                   Text(
                                     'Rp ${menu['price']}',
-                                    style: const TextStyle(color: Color(0xFFFF6B00), fontWeight: FontWeight.bold),
+                                    style: AppTextStyles.bodyBold.copyWith(
+                                        color: const Color(0xFFFF6B00)),
                                   ),
                                 ],
                               ),
@@ -283,16 +283,17 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                               children: [
                                 if (menu['qty'] > 0) ...[
                                   IconButton(
-                                    icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                                    icon: const Icon(
+                                        Icons.remove_circle_outline,
+                                        color: Colors.red),
                                     onPressed: () => _updateQty(index, -1),
                                   ),
-                                  Text(
-                                    '${menu['qty']}',
-                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                                  ),
+                                  Text('${menu['qty']}',
+                                      style: AppTextStyles.cardTitle),
                                 ],
                                 IconButton(
-                                  icon: const Icon(Icons.add_circle, color: Color(0xFFFF6B00)),
+                                  icon: const Icon(Icons.add_circle,
+                                      color: Color(0xFFFF6B00)),
                                   onPressed: () => _updateQty(index, 1),
                                 ),
                               ],
@@ -303,66 +304,70 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                     },
                   ),
                   const SizedBox(height: 24),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF6B00),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(double.infinity, 50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+                  PrimaryButton(
+                    text: totalItems == 0
+                        ? 'Pilih Menu Terlebih Dahulu'
+                        : 'Pesan Sekarang ($totalItems Item - Rp ${grandTotal.toStringAsFixed(0)})',
                     onPressed: totalItems == 0
                         ? null
                         : () {
-                            _showOrderReceipt(
-                                context, menuList, grandTotal, subtotal, tax, service);
+                            _showOrderReceipt(context, menuList, grandTotal,
+                                subtotal, tax, service);
                           },
-                    child: Text(
-                      totalItems == 0
-                          ? 'Pilih Menu Terlebih Dahulu'
-                          : 'Pesan Sekarang ($totalItems Item - Rp ${grandTotal.toStringAsFixed(0)})',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFFF6B00),
-                      side: const BorderSide(color: Color(0xFFFF6B00)),
+                      foregroundColor:
+                          isFullBooked ? Colors.red : const Color(0xFFFF6B00),
+                      side: BorderSide(
+                        color:
+                            isFullBooked ? Colors.red : const Color(0xFFFF6B00),
+                      ),
                       minimumSize: const Size(double.infinity, 50),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    icon: const Icon(Icons.event_seat),
-                    label: const Text(
-                      'Buat Reservasi Meja Sekarang',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    icon: Icon(isFullBooked ? Icons.block : Icons.event_seat),
+                    label: Text(
+                      isFullBooked
+                          ? 'Restoran Sedang Full Booked'
+                          : 'Buat Reservasi Meja Sekarang',
+                      style: AppTextStyles.button.copyWith(
+                        color:
+                            isFullBooked ? Colors.red : const Color(0xFFFF6B00),
+                      ),
                     ),
-                    onPressed: () async {
-                      final hasilReservasi = await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => ReservationFormScreen(
-                            restaurant: widget.restaurant,
-                          ),
-                        ),
-                      );
+                    onPressed: isFullBooked
+                        ? null
+                        : () async {
+                            final hasilReservasi = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => ReservationFormScreen(
+                                  restaurant: widget.restaurant,
+                                ),
+                              ),
+                            );
 
-                      if (hasilReservasi != null) {
-                        widget.onReservationAdded(hasilReservasi); // Kirim ke HomeScreen
+                            if (hasilReservasi != null) {
+                              widget.onReservationAdded(hasilReservasi);
 
-                        if (!context.mounted) return; // <- tambahan
+                              if (!context.mounted) return;
 
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Reservasi berhasil disimpan ke riwayat!'),
-                            backgroundColor: Colors.green,
-                          ),
-                        );
-                      }
-                    },
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                      'Reservasi berhasil disimpan ke riwayat!'),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
+
+                              Navigator.pop(context);
+                              widget.onNavigateToHistory();
+                            }
+                          },
                   ),
                 ],
               ),

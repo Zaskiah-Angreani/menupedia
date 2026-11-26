@@ -1,4 +1,8 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
+import '../widgets/app_text_styles.dart';
+import '../widgets/custom_text_field.dart';
+import '../widgets/primary_button.dart';
 
 class ReservationFormScreen extends StatefulWidget {
   final Map<String, dynamic> restaurant;
@@ -25,6 +29,13 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
     super.dispose();
   }
 
+  String _generateQueueCode() {
+    final restoId = widget.restaurant['id']?.toString() ?? 'resto_01';
+    final shortId = restoId.replaceAll('resto_', '');
+    final randomNum = 1000 + Random().nextInt(9000);
+    return 'MP-$shortId-$randomNum';
+  }
+
   Future<void> _pickDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -41,9 +52,7 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
       },
     );
     if (picked != null) {
-      setState(() {
-        _selectedDate = picked;
-      });
+      setState(() => _selectedDate = picked);
     }
   }
 
@@ -61,9 +70,7 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
       },
     );
     if (picked != null) {
-      setState(() {
-        _selectedTime = picked;
-      });
+      setState(() => _selectedTime = picked);
     }
   }
 
@@ -88,7 +95,8 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
                 decoration: BoxDecoration(
                   color: Colors.orange.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+                  border:
+                      Border.all(color: Colors.orange.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
@@ -98,11 +106,10 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Restoran Tujuan:', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                          Text(
-                            widget.restaurant['name'],
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
+                          const Text('Restoran Tujuan:',
+                              style: AppTextStyles.caption),
+                          Text(widget.restaurant['name'],
+                              style: AppTextStyles.cardTitle),
                         ],
                       ),
                     ),
@@ -110,34 +117,29 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              const Text('Nama Pemesan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const Text('Nama Pemesan', style: AppTextStyles.bodyBold),
               const SizedBox(height: 8),
-              TextFormField(
+              CustomTextField(
                 controller: _nameController,
-                decoration: InputDecoration(
-                  hintText: 'Masukkan nama lengkap',
-                  prefixIcon: const Icon(Icons.person_outline),
-                  filled: true,
-                  fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Nama pemesan tidak boleh kosong!';
-                  }
-                  return null;
-                },
+                hintText: 'Masukkan nama lengkap',
+                prefixIcon: Icons.person_outline,
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? 'Nama pemesan tidak boleh kosong!'
+                    : null,
               ),
               const SizedBox(height: 20),
-              const Text('Jumlah Kursi / Tamu', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const Text('Jumlah Kursi / Tamu', style: AppTextStyles.bodyBold),
               const SizedBox(height: 8),
               DropdownButtonFormField<int>(
                 initialValue: _selectedGuests,
+                style: AppTextStyles.body,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.group_outlined),
                   filled: true,
                   fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none),
                 ),
                 items: List.generate(10, (index) => index + 1).map((int value) {
                   return DropdownMenuItem<int>(
@@ -146,9 +148,7 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
                   );
                 }).toList(),
                 onChanged: (newValue) {
-                  setState(() {
-                    _selectedGuests = newValue!;
-                  });
+                  setState(() => _selectedGuests = newValue!);
                 },
               ),
               const SizedBox(height: 20),
@@ -158,22 +158,26 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Tanggal Reservasi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        const Text('Tanggal Reservasi',
+                            style: AppTextStyles.bodyBold),
                         const SizedBox(height: 8),
                         InkWell(
                           onTap: () => _pickDate(context),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 16),
                             decoration: BoxDecoration(
                               color: Colors.grey[100],
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.calendar_today, size: 18, color: Colors.grey),
+                                const Icon(Icons.calendar_today,
+                                    size: 18, color: Colors.grey),
                                 const SizedBox(width: 8),
-                                Text('${_selectedDate.day}-${_selectedDate.month}-${_selectedDate.year}',
-                                    style: const TextStyle(fontSize: 14)),
+                                Text(
+                                    '${_selectedDate.day}-${_selectedDate.month}-${_selectedDate.year}',
+                                    style: AppTextStyles.body),
                               ],
                             ),
                           ),
@@ -186,21 +190,25 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Jam Reservasi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        const Text('Jam Reservasi',
+                            style: AppTextStyles.bodyBold),
                         const SizedBox(height: 8),
                         InkWell(
                           onTap: () => _pickTime(context),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 16),
                             decoration: BoxDecoration(
                               color: Colors.grey[100],
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.access_time, size: 18, color: Colors.grey),
+                                const Icon(Icons.access_time,
+                                    size: 18, color: Colors.grey),
                                 const SizedBox(width: 8),
-                                Text(_selectedTime.format(context), style: const TextStyle(fontSize: 14)),
+                                Text(_selectedTime.format(context),
+                                    style: AppTextStyles.body),
                               ],
                             ),
                           ),
@@ -211,44 +219,40 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-              const Text('Catatan Khusus (Opsional)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const Text('Catatan Khusus (Opsional)',
+                  style: AppTextStyles.bodyBold),
               const SizedBox(height: 8),
-              TextFormField(
+              CustomTextField(
                 controller: _notesController,
                 maxLines: 3,
-                decoration: InputDecoration(
-                  hintText: 'Contoh: Minta dekat jendela, kursi bayi, dll.',
-                  filled: true,
-                  fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                ),
+                hintText: 'Contoh: Minta dekat jendela, kursi bayi, dll.',
               ),
               const SizedBox(height: 32),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFF6B00),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 50),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
+              PrimaryButton(
+                text: 'Simpan Reservasi',
                 onPressed: () {
                   if (_formKey.currentState!.validate()) {
-                    // RELASI ID & DATA SESUAI INSTRUKSI DOSEN
+                    final nowMs = DateTime.now().millisecondsSinceEpoch;
                     Map<String, dynamic> newReservation = {
-                      'id': DateTime.now().toString(),
-                      'restaurantName': widget.restaurant['name'], // Relasi ke ID/Nama Resto
-                      'name': _nameController.text.trim(),         // customerName
-                      'guests': _selectedGuests,                     // guestCount
-                      'date': '${_selectedDate.day}-${_selectedDate.month}-${_selectedDate.year}',
+                      'id': nowMs.toString(),
+                      'createdAt': nowMs,
+                      'queueCode': _generateQueueCode(),
+                      'restaurantId':
+                          widget.restaurant['id']?.toString() ?? 'resto_01',
+                      'restaurantName': widget.restaurant['name'],
+                      'name': _nameController.text.trim(),
+                      'guests': _selectedGuests,
+                      'date':
+                          '${_selectedDate.day}-${_selectedDate.month}-${_selectedDate.year}',
                       'time': _selectedTime.format(context),
                       'notes': _notesController.text.trim(),
-                      'rawDate': _selectedDate,                      // Untuk validasi H-1
+                      'rawDate': _selectedDate,
+                      'status': 'Pending',
+                      'rejectReason': '',
                     };
-
                     Navigator.pop(context, newReservation);
                   }
                 },
-                child: const Text('Simpan Reservasi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ],
           ),

@@ -1,61 +1,85 @@
 import 'package:flutter/material.dart';
+import '../models/restaurant_store.dart';
 import '../services/auth_service.dart';
+import '../widgets/app_text_styles.dart';
+import '../widgets/status_badge.dart';
 import 'login_screen.dart';
 
 class AdminRestoDashboardScreen extends StatefulWidget {
-  final String? restaurantId;
+  final String restaurantId;
 
   const AdminRestoDashboardScreen({
     super.key,
-    this.restaurantId,
+    required this.restaurantId,
   });
 
   @override
-  State<AdminRestoDashboardScreen> createState() => _AdminRestoDashboardScreenState();
+  State<AdminRestoDashboardScreen> createState() =>
+      _AdminRestoDashboardScreenState();
 }
 
 class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
-  // Flag status resto (Buka / Full Booked)
-  bool _isFullBooked = false;
+  RestaurantMap? get _currentRestaurant =>
+      RestaurantStore.getRestaurantById(widget.restaurantId);
 
-  // Data dummy reservasi masuk khusus resto ini
-  final List<dynamic> _reservations = [
-    {
-      'id': 'res_01',
-      'customerName': 'Budi Santoso',
-      'phone': '081234567890',
-      'date': '2026-11-10',
-      'time': '19:00',
-      'guests': 4,
-      'status': 'Pending', // Pending, Accepted, Rejected
-      'rejectReason': '',
-    },
-    {
-      'id': 'res_02',
-      'customerName': 'Siti Rahma',
-      'phone': '089876543210',
-      'date': '2026-11-11',
-      'time': '13:00',
-      'guests': 2,
-      'status': 'Pending',
-      'rejectReason': '',
-    },
-  ];
+  bool get _isFullBooked =>
+      (_currentRestaurant?['isFullBooked'] as bool?) ?? false;
+
+  // Mengambil reservasi khusus restoran ini dan mengurutkan FIFO (yang lebih dulu pesan di paling atas)
+  List<ReservationMap> get _myReservations {
+    final list = RestaurantStore.reservations
+        .where((r) => r['restaurantId'] == widget.restaurantId)
+        .toList();
+
+    list.sort((a, b) {
+      final int timeA = (a['createdAt'] as int?) ??
+          int.tryParse(a['id'].toString()) ??
+          0;
+      final int timeB = (b['createdAt'] as int?) ??
+          int.tryParse(b['id'].toString()) ??
+          0;
+      return timeA.compareTo(timeB);
+    });
+
+    return list;
+  }
+
+  void _toggleFullBooked(bool val) {
+    setState(() {
+      final resto = _currentRestaurant;
+      if (resto != null) {
+        resto['isFullBooked'] = val;
+      }
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          val
+              ? 'Status restoran diubah menjadi FULL BOOKED.'
+              : 'Status restoran dibuka untuk reservasi.',
+        ),
+        backgroundColor: val ? Colors.red : Colors.green,
+      ),
+    );
+  }
 
   Future<void> _logout() async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Keluar'),
-        content: const Text('Yakin ingin keluar dari Admin Resto?'),
+        title: const Text('Keluar', style: AppTextStyles.heading2),
+        content: const Text('Yakin ingin keluar dari Admin Resto?',
+            style: AppTextStyles.body),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+            child: const Text('Batal', style: AppTextStyles.caption),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Keluar', style: TextStyle(color: Colors.red)),
+            child: Text('Keluar',
+                style: AppTextStyles.bodyBold.copyWith(color: Colors.red)),
           ),
         ],
       ),
@@ -72,11 +96,16 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
     );
   }
 
-  void _updateStatus(int index, String newStatus, {String reason = ''}) {
+  void _updateStatus(String reservationId, String newStatus,
+      {String reason = ''}) {
     setState(() {
-      _reservations[index]['status'] = newStatus;
-      if (reason.isNotEmpty) {
-        _reservations[index]['rejectReason'] = reason;
+      final idx = RestaurantStore.reservations
+          .indexWhere((r) => r['id'] == reservationId);
+      if (idx != -1) {
+        RestaurantStore.reservations[idx]['status'] = newStatus;
+        if (reason.isNotEmpty) {
+          RestaurantStore.reservations[idx]['rejectReason'] = reason;
+        }
       }
     });
 
@@ -92,15 +121,16 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
     );
   }
 
-  void _showRejectDialog(int index) {
+  void _showRejectDialog(String reservationId) {
     final reasonController = TextEditingController();
 
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Tolak Reservasi'),
+        title: const Text('Tolak Reservasi', style: AppTextStyles.heading2),
         content: TextField(
           controller: reasonController,
+          style: AppTextStyles.body,
           decoration: const InputDecoration(
             labelText: 'Alasan Penolakan',
             hintText: 'Contoh: Meja sudah penuh jam tersebut',
@@ -110,17 +140,19 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+            child: const Text('Batal', style: AppTextStyles.caption),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () {
-              if (reasonController.text.isNotEmpty) {
-                _updateStatus(index, 'Rejected', reason: reasonController.text);
+              if (reasonController.text.trim().isNotEmpty) {
+                _updateStatus(reservationId, 'Rejected',
+                    reason: reasonController.text.trim());
                 Navigator.pop(context);
               }
             },
-            child: const Text('Tolak'),
+            child: const Text('Tolak', style: AppTextStyles.button),
           ),
         ],
       ),
@@ -129,9 +161,15 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final resto = _currentRestaurant;
+    final restoName = resto?['name']?.toString() ?? 'Restoran Tidak Dikenal';
+    final restoCategory = resto?['category']?.toString() ?? '-';
+    final reservations = _myReservations;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dashboard Admin Resto', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Dashboard Admin Resto',
+            style: AppTextStyles.appBarTitle),
         backgroundColor: const Color(0xFFFF6B00),
         foregroundColor: Colors.white,
         elevation: 0,
@@ -148,122 +186,198 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Card Kontrol Buka / Full Booked
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFF6B00), Color(0xFFFF8E3C)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    restoName,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'ID: ${widget.restaurantId} • Kategori: $restoCategory',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: _isFullBooked ? Colors.red.shade50 : Colors.green.shade50,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: _isFullBooked ? Colors.red.shade200 : Colors.green.shade200,
+                  color: _isFullBooked
+                      ? Colors.red.shade200
+                      : Colors.green.shade200,
                 ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _isFullBooked ? 'Status: FULL BOOKED 🛑' : 'Status: MENERIMA RESERVASI 🟢',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: _isFullBooked ? Colors.red.shade800 : Colors.green.shade800,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _isFullBooked
+                              ? 'Status: FULL BOOKED 🛑'
+                              : 'Status: MENERIMA RESERVASI 🟢',
+                          style: AppTextStyles.cardTitle.copyWith(
+                            color: _isFullBooked
+                                ? Colors.red.shade800
+                                : Colors.green.shade800,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _isFullBooked
-                            ? 'User tidak bisa melakukan reservasi baru.'
-                            : 'Restoran siap menerima reservasi baru.',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          _isFullBooked
+                              ? 'User tidak bisa melakukan reservasi baru.'
+                              : 'Restoran siap menerima reservasi baru.',
+                          style: AppTextStyles.caption.copyWith(
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   Switch(
                     value: _isFullBooked,
-                    activeColor: Colors.red,
-                    onChanged: (val) {
-                      setState(() {
-                        _isFullBooked = val;
-                      });
-                    },
+                    activeThumbColor: Colors.red,
+                    onChanged: _toggleFullBooked,
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 24),
+            Text(
+              'Daftar Reservasi Masuk (${reservations.length})',
+              style: AppTextStyles.heading2,
+            ),
+            const SizedBox(height: 4),
             const Text(
-              'Daftar Reservasi Masuk',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              'Diurutkan berdasarkan waktu pemesanan terawal (First-Come, First-Served)',
+              style: AppTextStyles.caption,
             ),
             const SizedBox(height: 12),
-
-            _reservations.isEmpty
+            reservations.isEmpty
                 ? const Center(
                     child: Padding(
                       padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Text('Belum ada reservasi masuk.'),
+                      child: Text(
+                        'Belum ada reservasi masuk untuk restoran ini.',
+                        style: AppTextStyles.caption,
+                      ),
                     ),
                   )
                 : ListView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _reservations.length,
+                    itemCount: reservations.length,
                     itemBuilder: (context, index) {
-                      final res = _reservations[index];
+                      final res = reservations[index];
                       final isPending = res['status'] == 'Pending';
+                      final queueCode = res['queueCode']?.toString() ?? '-';
+                      final queueOrder = index + 1;
 
                       return Card(
                         margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         child: Padding(
                           padding: const EdgeInsets.all(14.0),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    res['customerName'].toString(),
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: res['status'] == 'Accepted'
-                                          ? Colors.green.shade100
-                                          : res['status'] == 'Rejected'
-                                              ? Colors.red.shade100
-                                              : Colors.orange.shade100,
-                                      borderRadius: BorderRadius.circular(8),
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 4),
+                                          margin:
+                                              const EdgeInsets.only(right: 8),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFF6B00),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            '#$queueOrder',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                res['name'].toString(),
+                                                style: AppTextStyles.cardTitle,
+                                              ),
+                                              Text(
+                                                'Kode Antrian: $queueCode',
+                                                style: AppTextStyles.caption
+                                                    .copyWith(
+                                                  color:
+                                                      const Color(0xFFFF6B00),
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    child: Text(
-                                      res['status'].toString(),
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
-                                        color: res['status'] == 'Accepted'
-                                            ? Colors.green.shade800
-                                            : res['status'] == 'Rejected'
-                                                ? Colors.red.shade800
-                                                : Colors.orange.shade800,
-                                      ),
-                                    ),
                                   ),
+                                  StatusBadge(
+                                      status: res['status'].toString()),
                                 ],
                               ),
                               const Divider(),
-                              Text('📅 Tanggal & Jam: ${res['date']} @ ${res['time']} WIB'),
-                              Text('👥 Jumlah Tamu: ${res['guests']} Orang'),
-                              Text('📞 No HP: ${res['phone']}'),
-                              if (res['status'] == 'Rejected' && res['rejectReason'].toString().isNotEmpty) ...[
+                              Text(
+                                  '📅 Tanggal & Jam: ${res['date']} pukul ${res['time']}',
+                                  style: AppTextStyles.body),
+                              Text('👥 Jumlah Tamu: ${res['guests']} Orang',
+                                  style: AppTextStyles.body),
+                              if (res['notes'] != null &&
+                                  res['notes'].toString().isNotEmpty)
+                                Text('📝 Catatan: ${res['notes']}',
+                                    style: AppTextStyles.body),
+                              if (res['status'] == 'Rejected' &&
+                                  res['rejectReason'].toString().isNotEmpty) ...[
                                 const SizedBox(height: 6),
                                 Text(
                                   'Alasan Penolakan: ${res['rejectReason']}',
-                                  style: const TextStyle(color: Colors.red, fontStyle: FontStyle.italic),
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: Colors.red,
+                                    fontStyle: FontStyle.italic,
+                                  ),
                                 ),
                               ],
                               if (isPending) ...[
@@ -272,9 +386,12 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
                                   children: [
                                     Expanded(
                                       child: OutlinedButton(
-                                        style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                                        onPressed: () => _showRejectDialog(index),
-                                        child: const Text('Tolak'),
+                                        style: OutlinedButton.styleFrom(
+                                            foregroundColor: Colors.red),
+                                        onPressed: () => _showRejectDialog(
+                                            res['id'].toString()),
+                                        child: Text('Tolak',
+                                            style: AppTextStyles.bodyBold),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -284,8 +401,10 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
                                           backgroundColor: Colors.green,
                                           foregroundColor: Colors.white,
                                         ),
-                                        onPressed: () => _updateStatus(index, 'Accepted'),
-                                        child: const Text('Terima'),
+                                        onPressed: () => _updateStatus(
+                                            res['id'].toString(), 'Accepted'),
+                                        child: Text('Terima',
+                                            style: AppTextStyles.button),
                                       ),
                                     ),
                                   ],

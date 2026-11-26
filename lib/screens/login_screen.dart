@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../models/restaurant_store.dart';
 import '../services/auth_service.dart';
+import '../widgets/app_text_styles.dart';
+import '../widgets/custom_text_field.dart';
+import '../widgets/primary_button.dart';
 import 'register_screen.dart';
 import 'home_screen.dart';
 import 'admin_screen.dart';
@@ -33,11 +37,24 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final email = _emailController.text.trim().toLowerCase();
 
-    // Redireksi khusus Admin Resto
-    if (email == 'resto1@menupedia.com') {
+    // Pemetaan otomatis resto1@menupedia.com -> resto_01, resto2@menupedia.com -> resto_02, dst.
+    final mappedRestoId = RestaurantStore.getRestaurantIdFromEmail(email);
+    if (mappedRestoId != null) {
+      final restoExists = RestaurantStore.getRestaurantById(mappedRestoId);
+      if (restoExists == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Restoran dengan ID $mappedRestoId tidak ditemukan!'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (context) => const AdminRestoDashboardScreen(restaurantId: 'resto_01'),
+          builder: (context) =>
+              AdminRestoDashboardScreen(restaurantId: mappedRestoId),
         ),
       );
       return;
@@ -70,18 +87,18 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
- Future<void> _openRegister() async {
-  final result = await Navigator.of(context).push(
-    MaterialPageRoute(builder: (context) => const RegisterScreen()),
-  );
+  Future<void> _openRegister() async {
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute(builder: (context) => const RegisterScreen()),
+    );
 
-  if (result != null && result is Map<String, String>) {
-    setState(() {
-      _emailController.text = result['email'] ?? '';
-      _passwordController.clear();
-    });
+    if (result != null && result is Map<String, String>) {
+      setState(() {
+        _emailController.text = result['email'] ?? '';
+        _passwordController.clear();
+      });
+    }
   }
-}
 
   @override
   Widget build(BuildContext context) {
@@ -110,103 +127,73 @@ class _LoginScreenState extends State<LoginScreen> {
                       const Text(
                         'Masuk ke MenuPedia',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: AppTextStyles.heading1,
                       ),
                       const SizedBox(height: 32),
-
-                      // Input Email
-                      TextFormField(
+                      CustomTextField(
                         controller: _emailController,
+                        labelText: 'Email',
+                        hintText: '@gmail.com',
+                        prefixIcon: Icons.email,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          hintText: '@gmail.com',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.email),
-                        ),
+                        outlined: true,
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
                             return 'Email tidak boleh kosong';
                           }
-                          
                           final email = value.trim().toLowerCase();
-                          
-                          // Izinkan email khusus Admin Utama & Admin Resto
-                          if (email == 'admin@menupedia.com' || email == 'resto1@menupedia.com') {
+                          if (email == _adminEmail ||
+                              RestaurantStore.getRestaurantIdFromEmail(email) !=
+                                  null) {
                             return null;
                           }
-                          
-                          // Validasi format email standar untuk User biasa
                           if (!email.contains('@') || !email.contains('.')) {
                             return 'Format email tidak valid';
                           }
-                          
                           return null;
                         },
                       ),
                       const SizedBox(height: 16),
-
-                      // Input Password
-                      TextFormField(
+                      CustomTextField(
                         controller: _passwordController,
+                        labelText: 'Password',
+                        prefixIcon: Icons.lock,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Password',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.lock),
-                        ),
+                        outlined: true,
                         validator: (value) {
                           if (value == null || value.isEmpty) {
                             return 'Password tidak boleh kosong';
                           }
-                          if (value.length < 8 &&
-                              _emailController.text.trim() != _adminEmail) {
+                          final email =
+                              _emailController.text.trim().toLowerCase();
+                          final isSpecialAccount = email == _adminEmail ||
+                              RestaurantStore.getRestaurantIdFromEmail(email) !=
+                                  null;
+                          if (value.length < 8 && !isSpecialAccount) {
                             return 'Password minimal harus 8 karakter/angka';
                           }
                           return null;
                         },
                       ),
                       const SizedBox(height: 24),
-
-                      // Tombol Login
-                      ElevatedButton(
-                        onPressed: _isLoading ? null : _login,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFF6B00),
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                            : const Text(
-                          'LOGIN',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      PrimaryButton(
+                        text: 'LOGIN',
+                        isLoading: _isLoading,
+                        onPressed: _login,
                       ),
                       const SizedBox(height: 12),
-
-                      // Navigasi Registrasi
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text('Belum punya akun?'),
+                          const Text('Belum punya akun?',
+                              style: AppTextStyles.body),
                           TextButton(
                             onPressed: _openRegister,
-                            child: const Text(
+                            child: Text(
                               'Daftar Sekarang',
-                              style: TextStyle(color: Color(0xFFFF6B00)),
+                              style: AppTextStyles.bodyBold.copyWith(
+                                color: const Color(0xFFFF6B00),
+                              ),
                             ),
                           ),
                         ],
