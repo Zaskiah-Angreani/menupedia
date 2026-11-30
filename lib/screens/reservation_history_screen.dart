@@ -1,20 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/firestore_service.dart';
 import '../widgets/app_text_styles.dart';
 import '../widgets/reservation_card.dart';
 
 typedef ReservationItem = Map<String, dynamic>;
 
 class ReservationHistoryScreen extends StatefulWidget {
-  final List<ReservationItem> reservations;
-  final Function(String id, ReservationItem updatedData) onUpdate;
-  final Function(String id) onDelete;
-
-  const ReservationHistoryScreen({
-    super.key,
-    required this.reservations,
-    required this.onUpdate,
-    required this.onDelete,
-  });
+  const ReservationHistoryScreen({super.key});
 
   @override
   State<ReservationHistoryScreen> createState() =>
@@ -22,13 +15,7 @@ class ReservationHistoryScreen extends StatefulWidget {
 }
 
 class _ReservationHistoryScreenState extends State<ReservationHistoryScreen> {
-  late List<ReservationItem> _localReservations;
-
-  @override
-  void initState() {
-    super.initState();
-    _localReservations = List<ReservationItem>.from(widget.reservations);
-  }
+  final _firestore = FirestoreService();
 
   bool _canModify(DateTime? rawDate) {
     if (rawDate == null) return true;
@@ -94,33 +81,33 @@ class _ReservationHistoryScreenState extends State<ReservationHistoryScreen> {
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFFF6B00)),
-                  onPressed: () {
-                    final updatedData = <String, dynamic>{
-                      ...reservation,
-                      'name': nameController.text.trim(),
-                      'guests': guests,
-                      'notes': notesController.text.trim(),
-                    };
-
-                    // 1. Update tampilan halaman Riwayat Reservasi langsung
-                    setState(() {
-                      final index = _localReservations
-                          .indexWhere((item) => item['id'] == reservation['id']);
-                      if (index != -1) {
-                        _localReservations[index] = updatedData;
-                      }
-                    });
-
-                    // 2. Sinkronkan ke data utama di HomeScreen
-                    widget.onUpdate(reservation['id'], updatedData);
-
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Reservasi berhasil diperbarui!'),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
+                  onPressed: () async {
+                    try {
+                      await _firestore.updateReservation(
+                        reservation['id'],
+                        {
+                          'name': nameController.text.trim(),
+                          'guests': guests,
+                          'notes': notesController.text.trim(),
+                        },
+                      );
+                      if (!context.mounted) return;
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Reservasi berhasil diperbarui!'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    } catch (e) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Gagal memperbarui: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
                   },
                   child: const Text('Simpan', style: AppTextStyles.button),
                 ),
@@ -132,8 +119,28 @@ class _ReservationHistoryScreenState extends State<ReservationHistoryScreen> {
     );
   }
 
+  Future<void> _delete(String id) async {
+    try {
+      await _firestore.deleteReservation(id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reservasi dibatalkan/dihapus.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menghapus: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Riwayat Reservasi Meja'),
@@ -141,43 +148,51 @@ class _ReservationHistoryScreenState extends State<ReservationHistoryScreen> {
         foregroundColor: Colors.black,
         elevation: 1,
       ),
-      body: _localReservations.isEmpty
-          ? Center(
+      body: uid == null
+          ? const Center(child: Text('Silakan login terlebih dahulu.'))
+          : StreamBuilder<List<ReservationItem>>(
+        stream: _firestore.streamUserReservations(uid),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('Error: ${snapshot.error}'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final reservations = snapshot.data!;
+
+          if (reservations.isEmpty) {
+            return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.event_busy, size: 60, color: Colors.grey[400]),
+                  Icon(Icons.event_busy,
+                      size: 60, color: Colors.grey[400]),
                   const SizedBox(height: 12),
                   const Text('Belum ada riwayat reservasi meja.',
                       style: AppTextStyles.caption),
                 ],
               ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _localReservations.length,
-              itemBuilder: (context, index) {
-                final res = _localReservations[index];
-                final bool allowAction = _canModify(res['rawDate']);
+            );
+          }
 
-                return ReservationCard(
-                  reservation: res,
-                  allowAction: allowAction,
-                  onEdit: () => _showEditDialog(res),
-                  onDelete: () {
-                    setState(() {
-                      _localReservations
-                          .removeWhere((item) => item['id'] == res['id']);
-                    });
-                    widget.onDelete(res['id']);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Reservasi dibatalkan/dihapus.')),
-                    );
-                  },
-                );
-              },
-            ),
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: reservations.length,
+            itemBuilder: (context, index) {
+              final res = reservations[index];
+              final bool allowAction = _canModify(res['rawDate']);
+
+              return ReservationCard(
+                reservation: res,
+                allowAction: allowAction,
+                onEdit: () => _showEditDialog(res),
+                onDelete: () => _delete(res['id']),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

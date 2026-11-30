@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../widgets/app_text_styles.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/primary_button.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/firestore_service.dart';
 
 class ReservationFormScreen extends StatefulWidget {
   final Map<String, dynamic> restaurant;
@@ -34,6 +36,51 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
     final shortId = restoId.replaceAll('resto_', '');
     final randomNum = 1000 + Random().nextInt(9000);
     return 'MP-$shortId-$randomNum';
+  }
+
+  bool _isSaving = false;
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final Map<String, dynamic> newReservation = {
+      'createdAt': nowMs,
+      'queueCode': _generateQueueCode(),
+      'userId': uid,
+      'restaurantId': widget.restaurant['id']?.toString() ?? 'resto_01',
+      'restaurantName': widget.restaurant['name'],
+      'name': _nameController.text.trim(),
+      'guests': _selectedGuests,
+      'date':
+      '${_selectedDate.day}-${_selectedDate.month}-${_selectedDate.year}',
+      'time': _selectedTime.format(context),
+      'notes': _notesController.text.trim(),
+      'rawDate': _selectedDate,
+      'status': 'Pending',
+      'rejectReason': '',
+    };
+
+    setState(() => _isSaving = true);
+    try {
+      final id = await FirestoreService().addReservation(newReservation);
+      newReservation['id'] = id;
+      if (!mounted) return;
+      Navigator.pop(context, newReservation);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan reservasi: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   Future<void> _pickDate(BuildContext context) async {
@@ -230,29 +277,8 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
               const SizedBox(height: 32),
               PrimaryButton(
                 text: 'Simpan Reservasi',
-                onPressed: () {
-                  if (_formKey.currentState!.validate()) {
-                    final nowMs = DateTime.now().millisecondsSinceEpoch;
-                    Map<String, dynamic> newReservation = {
-                      'id': nowMs.toString(),
-                      'createdAt': nowMs,
-                      'queueCode': _generateQueueCode(),
-                      'restaurantId':
-                          widget.restaurant['id']?.toString() ?? 'resto_01',
-                      'restaurantName': widget.restaurant['name'],
-                      'name': _nameController.text.trim(),
-                      'guests': _selectedGuests,
-                      'date':
-                          '${_selectedDate.day}-${_selectedDate.month}-${_selectedDate.year}',
-                      'time': _selectedTime.format(context),
-                      'notes': _notesController.text.trim(),
-                      'rawDate': _selectedDate,
-                      'status': 'Pending',
-                      'rejectReason': '',
-                    };
-                    Navigator.pop(context, newReservation);
-                  }
-                },
+                isLoading: _isSaving,
+                onPressed: _save,
               ),
             ],
           ),

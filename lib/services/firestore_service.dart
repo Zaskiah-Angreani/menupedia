@@ -38,4 +38,51 @@ class FirestoreService {
     }
     await batch.commit();
   }
+
+  final _resCol = FirebaseFirestore.instance.collection('reservations');
+
+  ReservationMap _reservationFromDoc(
+      QueryDocumentSnapshot<Map<String, dynamic>> d) {
+    final m = <String, dynamic>{...d.data(), 'id': d.id};
+    final raw = m['rawDate'];
+    if (raw is Timestamp) m['rawDate'] = raw.toDate();
+    return m;
+  }
+
+  Future<String> addReservation(ReservationMap data) async {
+    final map = {...data}..remove('id');
+    final doc = await _resCol.add(map);
+    return doc.id;
+  }
+
+  // Riwayat milik satu user (diurutkan terbaru di atas)
+  Stream<List<ReservationMap>> streamUserReservations(String userId) =>
+      _resCol.where('userId', isEqualTo: userId).snapshots().map((s) {
+        final list = s.docs.map(_reservationFromDoc).toList();
+        list.sort((a, b) => ((b['createdAt'] as int?) ?? 0)
+            .compareTo((a['createdAt'] as int?) ?? 0));
+        return list;
+      });
+
+  // Reservasi masuk untuk satu restoran, urutan FIFO (dipakai di langkah berikutnya)
+  Stream<List<ReservationMap>> streamRestaurantReservations(
+      String restaurantId) =>
+      _resCol.where('restaurantId', isEqualTo: restaurantId).snapshots().map((s) {
+        final list = s.docs.map(_reservationFromDoc).toList();
+        list.sort((a, b) => ((a['createdAt'] as int?) ?? 0)
+            .compareTo((b['createdAt'] as int?) ?? 0));
+        return list;
+      });
+
+  Future<void> updateReservation(String id, Map<String, dynamic> data) =>
+      _resCol.doc(id).update(data);
+
+  Future<void> deleteReservation(String id) => _resCol.doc(id).delete();
+
+  Future<void> setReservationStatus(String id, String status,
+      {String reason = ''}) {
+    final data = <String, dynamic>{'status': status};
+    if (reason.isNotEmpty) data['rejectReason'] = reason;
+    return _resCol.doc(id).update(data);
+  }
 }

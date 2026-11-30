@@ -36,23 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => ReservationHistoryScreen(
-          reservations: globalReservations,
-          onUpdate: (id, updatedData) {
-            setState(() {
-              final index =
-                  globalReservations.indexWhere((item) => item['id'] == id);
-              if (index != -1) {
-                globalReservations[index] = updatedData;
-              }
-            });
-          },
-          onDelete: (id) {
-            setState(() {
-              globalReservations.removeWhere((item) => item['id'] == id);
-            });
-          },
-        ),
+        builder: (context) => const ReservationHistoryScreen(),
       ),
     );
   }
