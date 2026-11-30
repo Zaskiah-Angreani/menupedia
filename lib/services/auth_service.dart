@@ -6,6 +6,9 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
+  /// ID restoran milik akun admin_resto yang sedang login (null untuk role lain).
+  static String? restaurantId;
+
   /// Daftar akun baru di Firebase Auth + simpan profil di Firestore.
   Future<void> register({
     required String name,
@@ -22,11 +25,12 @@ class AuthService {
       'phone': '',
       'city': '',
       'role': 'user',
+      'restaurantId': null,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
 
-  /// Login, isi UserData, lalu kembalikan role ("user" / "admin").
+  /// Login, isi UserData, lalu kembalikan role ("user" / "admin" / "admin_resto").
   Future<String> login(String email, String password) async {
     final cred = await _auth.signInWithEmailAndPassword(
       email: email,
@@ -45,6 +49,7 @@ class AuthService {
     UserData.phone = data['phone'] ?? '';
     UserData.city = data['city'] ?? '';
     UserData.password = ''; // Firebase tidak memberikan password
+    restaurantId = data['restaurantId'] as String?;
     return data['role'] ?? 'user';
   }
 
@@ -55,6 +60,7 @@ class AuthService {
     UserData.password = '';
     UserData.phone = '';
     UserData.city = '';
+    restaurantId = null;
   }
 
   static String errorMessage(FirebaseAuthException e) {

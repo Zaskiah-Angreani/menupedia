@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import 'login_screen.dart';
 import 'home_screen.dart';
 import 'admin_screen.dart';
+import 'admin_resto_dashboard_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -27,7 +28,16 @@ class _SplashScreenState extends State<SplashScreen> {
     if (user != null) {
       try {
         final role = await AuthService().loadUserData(user.uid);
-        next = role == 'admin' ? const AdminScreen() : const HomeScreen();
+        if (role == 'admin') {
+          next = const AdminScreen();
+        } else if (role == 'admin_resto') {
+          final restoId = AuthService.restaurantId;
+          if (restoId != null && restoId.isNotEmpty) {
+            next = AdminRestoDashboardScreen(restaurantId: restoId);
+          }
+        } else {
+          next = const HomeScreen();
+        }
       } catch (_) {
         // Gagal ambil data (misal offline) -> tetap ke halaman login
       }

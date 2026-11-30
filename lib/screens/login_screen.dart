@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../models/restaurant_store.dart';
 import '../services/auth_service.dart';
 import '../widgets/app_text_styles.dart';
 import '../widgets/custom_text_field.dart';
@@ -35,31 +34,6 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final email = _emailController.text.trim().toLowerCase();
-
-    // Pemetaan otomatis resto1@menupedia.com -> resto_01, resto2@menupedia.com -> resto_02, dst.
-    final mappedRestoId = RestaurantStore.getRestaurantIdFromEmail(email);
-    if (mappedRestoId != null) {
-      final restoExists = RestaurantStore.getRestaurantById(mappedRestoId);
-      if (restoExists == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Restoran dengan ID $mappedRestoId tidak ditemukan!'),
-            backgroundColor: Colors.red,
-          ),
-        );
-        return;
-      }
-
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) =>
-              AdminRestoDashboardScreen(restaurantId: mappedRestoId),
-        ),
-      );
-      return;
-    }
-
     setState(() => _isLoading = true);
     try {
       final role = await AuthService().login(
@@ -68,11 +42,31 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (!mounted) return;
+
+      Widget next;
+      if (role == 'admin') {
+        next = const AdminScreen();
+      } else if (role == 'admin_resto') {
+        final restoId = AuthService.restaurantId;
+        if (restoId == null || restoId.isEmpty) {
+          await AuthService().logout();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                  'Akun resto belum terhubung ke restoran (restaurantId kosong).'),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
+        }
+        next = AdminRestoDashboardScreen(restaurantId: restoId);
+      } else {
+        next = const HomeScreen();
+      }
+
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) =>
-              role == 'admin' ? const AdminScreen() : const HomeScreen(),
-        ),
+        MaterialPageRoute(builder: (context) => next),
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -142,11 +136,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             return 'Email tidak boleh kosong';
                           }
                           final email = value.trim().toLowerCase();
-                          if (email == _adminEmail ||
-                              RestaurantStore.getRestaurantIdFromEmail(email) !=
-                                  null) {
-                            return null;
-                          }
                           if (!email.contains('@') || !email.contains('.')) {
                             return 'Format email tidak valid';
                           }
@@ -165,11 +154,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             return 'Password tidak boleh kosong';
                           }
                           final email =
-                              _emailController.text.trim().toLowerCase();
-                          final isSpecialAccount = email == _adminEmail ||
-                              RestaurantStore.getRestaurantIdFromEmail(email) !=
-                                  null;
-                          if (value.length < 8 && !isSpecialAccount) {
+                          _emailController.text.trim().toLowerCase();
+                          if (value.length < 8 && email != _adminEmail) {
                             return 'Password minimal harus 8 karakter/angka';
                           }
                           return null;

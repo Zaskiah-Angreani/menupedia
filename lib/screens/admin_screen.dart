@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/restaurant_store.dart';
 import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
 import '../widgets/app_text_styles.dart';
 import '../widgets/custom_text_field.dart';
 import 'login_screen.dart';
@@ -13,7 +14,7 @@ class AdminScreen extends StatefulWidget {
 }
 
 class _AdminScreenState extends State<AdminScreen> {
-  List<RestaurantMap> get _restaurantList => RestaurantStore.restaurants;
+  final _firestore = FirestoreService();
 
   Future<void> _logout() async {
     final confirm = await showDialog<bool>(
@@ -43,14 +44,14 @@ class _AdminScreenState extends State<AdminScreen> {
 
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (context) => const LoginScreen()),
-      (route) => false,
+          (route) => false,
     );
   }
 
   void _showRestaurantDialog({RestaurantMap? restaurant}) {
     final isEditing = restaurant != null;
     final nameController =
-        TextEditingController(text: restaurant?['name'] ?? '');
+    TextEditingController(text: restaurant?['name'] ?? '');
 
     const List<String> categoryOptions = [
       'Nusantara',
@@ -60,8 +61,8 @@ class _AdminScreenState extends State<AdminScreen> {
     ];
 
     String selectedCategory = categoryOptions.firstWhere(
-      (cat) =>
-          cat.toLowerCase() ==
+          (cat) =>
+      cat.toLowerCase() ==
           (restaurant?['category'] ?? '').toString().trim().toLowerCase(),
       orElse: () => 'Nusantara',
     );
@@ -69,7 +70,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final List<dynamic> existingMenus = restaurant?['menus'] ?? [];
     final List<TextEditingController> menuNameControllers = List.generate(
       5,
-      (i) => TextEditingController(
+          (i) => TextEditingController(
         text: i < existingMenus.length
             ? existingMenus[i]['name'].toString()
             : '',
@@ -77,7 +78,7 @@ class _AdminScreenState extends State<AdminScreen> {
     );
     final List<TextEditingController> menuPriceControllers = List.generate(
       5,
-      (i) => TextEditingController(
+          (i) => TextEditingController(
         text: i < existingMenus.length
             ? existingMenus[i]['price'].toString()
             : '',
@@ -178,7 +179,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   backgroundColor: const Color(0xFFFF6B00),
                   foregroundColor: Colors.white,
                 ),
-                onPressed: () {
+                onPressed: () async {
                   if (nameController.text.trim().isEmpty) {
                     return;
                   }
@@ -196,21 +197,15 @@ class _AdminScreenState extends State<AdminScreen> {
                     }
                   }
 
-                  setState(() {
+                  try {
                     if (isEditing) {
-                      final index = _restaurantList
-                          .indexWhere((r) => r['id'] == restaurant['id']);
-                      if (index != -1) {
-                        _restaurantList[index] = {
-                          ..._restaurantList[index],
-                          'name': nameController.text.trim(),
-                          'category': selectedCategory,
-                          'menus': updatedMenus,
-                        };
-                      }
+                      await _firestore.updateRestaurant(restaurant['id'], {
+                        'name': nameController.text.trim(),
+                        'category': selectedCategory,
+                        'menus': updatedMenus,
+                      });
                     } else {
-                      _restaurantList.add({
-                        'id': 'resto_${DateTime.now().millisecondsSinceEpoch}',
+                      await _firestore.addRestaurant({
                         'name': nameController.text.trim(),
                         'category': selectedCategory,
                         'price': 'Rp20k - Rp75k',
@@ -220,25 +215,34 @@ class _AdminScreenState extends State<AdminScreen> {
                         'menus': updatedMenus.isNotEmpty
                             ? updatedMenus
                             : [
-                                {
-                                  'name': 'Menu Spesial Restoran',
-                                  'price': 25000
-                                },
-                                {'name': 'Es Teh Manis', 'price': 5000},
-                              ],
+                          {
+                            'name': 'Menu Spesial Restoran',
+                            'price': 25000
+                          },
+                          {'name': 'Es Teh Manis', 'price': 5000},
+                        ],
                       });
                     }
-                  });
 
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(isEditing
-                          ? 'Perubahan restoran & menu berhasil disimpan!'
-                          : 'Restoran baru berhasil ditambahkan!'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(isEditing
+                            ? 'Perubahan restoran & menu berhasil disimpan!'
+                            : 'Restoran baru berhasil ditambahkan!'),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                  } catch (e) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Gagal menyimpan: $e'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
                 },
                 child: Text(isEditing ? 'Simpan' : 'Tambah Restoran',
                     style: AppTextStyles.button),
@@ -265,10 +269,9 @@ class _AdminScreenState extends State<AdminScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red, foregroundColor: Colors.white),
-            onPressed: () {
-              setState(() {
-                _restaurantList.removeWhere((r) => r['id'] == id);
-              });
+            onPressed: () async {
+              await _firestore.deleteRestaurant(id);
+              if (!context.mounted) return;
               Navigator.pop(context);
             },
             child: const Text('Hapus', style: AppTextStyles.button),
@@ -295,181 +298,212 @@ class _AdminScreenState extends State<AdminScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFF6B00), Color(0xFFFF8E3C)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+      body: StreamBuilder<List<RestaurantMap>>(
+        stream: _firestore.streamRestaurants(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('Error: ${snapshot.error}'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final restaurantList = snapshot.data!;
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFF6B00), Color(0xFFFF8E3C)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Selamat Datang, Admin! 🚀',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Kelola daftar restoran dan menu kuliner dengan cepat melalui panel ini.',
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Total Restoran Terdaftar: ${restaurantList.length}',
+                          style: AppTextStyles.bodyBold
+                              .copyWith(color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Selamat Datang, Admin! 🚀',
-                    style: TextStyle(
+                const SizedBox(height: 24),
+                const Text(
+                  'Daftar Restoran & Menu',
+                  style: AppTextStyles.heading2,
+                ),
+                const SizedBox(height: 12),
+                restaurantList.isEmpty
+                    ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Column(
+                      children: [
+                        Icon(Icons.restaurant_menu,
+                            size: 48, color: Colors.grey.shade400),
+                        const SizedBox(height: 8),
+                        const Text('Belum ada data restoran',
+                            style: AppTextStyles.caption),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () async {
+                            await _firestore.seedRestaurants();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content:
+                                  Text('Seed 10 restoran berhasil')),
+                            );
+                          },
+                          child: const Text('Isi Data Awal (Seed)'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+                    : ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: restaurantList.length,
+                  itemBuilder: (context, index) {
+                    final resto = restaurantList[index];
+                    final menus = resto['menus'] ?? [];
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
                         color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Kelola daftar restoran dan menu kuliner dengan cepat melalui panel ini.',
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'Total Restoran Terdaftar: ${_restaurantList.length}',
-                      style: AppTextStyles.bodyBold
-                          .copyWith(color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'Daftar Restoran & Menu',
-              style: AppTextStyles.heading2,
-            ),
-            const SizedBox(height: 12),
-            _restaurantList.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 32),
-                      child: Column(
-                        children: [
-                          Icon(Icons.restaurant_menu,
-                              size: 48, color: Colors.grey.shade400),
-                          const SizedBox(height: 8),
-                          const Text('Belum ada data restoran',
-                              style: AppTextStyles.caption),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.grey.withValues(alpha: 0.1),
+                            spreadRadius: 1,
+                            blurRadius: 6,
+                            offset: const Offset(0, 3),
+                          ),
                         ],
                       ),
-                    ),
-                  )
-                : ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _restaurantList.length,
-                    itemBuilder: (context, index) {
-                      final resto = _restaurantList[index];
-                      final menus = resto['menus'] ?? [];
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.grey.withValues(alpha: 0.1),
-                              spreadRadius: 1,
-                              blurRadius: 6,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: ExpansionTile(
-                          tilePadding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 4),
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.asset(
-                              resto['image'] ?? 'assets/images/tiptop.png',
+                      child: ExpansionTile(
+                        tilePadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 4),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.asset(
+                            resto['image'] ?? 'assets/images/tiptop.png',
+                            width: 50,
+                            height: 50,
+                            fit: BoxFit.cover,
+                            errorBuilder:
+                                (context, error, stackTrace) => Container(
                               width: 50,
                               height: 50,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Container(
-                                width: 50,
-                                height: 50,
-                                color: Colors.orange.shade100,
-                                child: const Icon(Icons.restaurant,
-                                    color: Color(0xFFFF6B00)),
-                              ),
+                              color: Colors.orange.shade100,
+                              child: const Icon(Icons.restaurant,
+                                  color: Color(0xFFFF6B00)),
                             ),
                           ),
-                          title: Text(
-                            resto['name'] ?? '',
-                            style: AppTextStyles.cardTitle,
-                          ),
-                          subtitle: Text(
-                            'Kategori: ${resto['category']} | ${menus.length} Menu',
-                            style: AppTextStyles.caption,
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.edit_rounded,
-                                    color: Colors.blue, size: 20),
-                                onPressed: () =>
-                                    _showRestaurantDialog(restaurant: resto),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_rounded,
-                                    color: Colors.redAccent, size: 20),
-                                onPressed: () =>
-                                    _confirmDelete(resto['id'], resto['name']),
-                              ),
-                            ],
-                          ),
+                        ),
+                        title: Text(
+                          resto['name'] ?? '',
+                          style: AppTextStyles.cardTitle,
+                        ),
+                        subtitle: Text(
+                          'Kategori: ${resto['category']} | ${menus.length} Menu',
+                          style: AppTextStyles.caption,
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              color: Colors.grey.shade50,
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Daftar Menu Hidangan:',
-                                    style: AppTextStyles.bodyBold,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  ...((menus as Iterable).map((m) => Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 2.0),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text('• ${m['name']}',
-                                                style: AppTextStyles.body),
-                                            Text('Rp ${m['price']}',
-                                                style: AppTextStyles.bodyBold
-                                                    .copyWith(
-                                                        color: const Color(
-                                                            0xFFFF6B00))),
-                                          ],
-                                        ),
-                                      ))),
-                                ],
-                              ),
-                            )
+                            IconButton(
+                              icon: const Icon(Icons.edit_rounded,
+                                  color: Colors.blue, size: 20),
+                              onPressed: () => _showRestaurantDialog(
+                                  restaurant: resto),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_rounded,
+                                  color: Colors.redAccent, size: 20),
+                              onPressed: () => _confirmDelete(
+                                  resto['id'], resto['name']),
+                            ),
                           ],
                         ),
-                      );
-                    },
-                  ),
-          ],
-        ),
+                        children: [
+                          Container(
+                            color: Colors.grey.shade50,
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Daftar Menu Hidangan:',
+                                  style: AppTextStyles.bodyBold,
+                                ),
+                                const SizedBox(height: 6),
+                                ...((menus as Iterable).map(
+                                      (m) => Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 2.0),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                      MainAxisAlignment
+                                          .spaceBetween,
+                                      children: [
+                                        Text('• ${m['name']}',
+                                            style: AppTextStyles.body),
+                                        Text('Rp ${m['price']}',
+                                            style: AppTextStyles
+                                                .bodyBold
+                                                .copyWith(
+                                                color: const Color(
+                                                    0xFFFF6B00))),
+                                      ],
+                                    ),
+                                  ),
+                                )),
+                              ],
+                            ),
+                          )
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          );
+        },
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showRestaurantDialog(),

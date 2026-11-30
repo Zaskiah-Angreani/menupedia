@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/restaurant_store.dart';
 import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
 import '../widgets/app_text_styles.dart';
 import '../widgets/status_badge.dart';
 import 'login_screen.dart';
@@ -19,13 +20,9 @@ class AdminRestoDashboardScreen extends StatefulWidget {
 }
 
 class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
-  RestaurantMap? get _currentRestaurant =>
-      RestaurantStore.getRestaurantById(widget.restaurantId);
+  final _firestore = FirestoreService();
 
-  bool get _isFullBooked =>
-      (_currentRestaurant?['isFullBooked'] as bool?) ?? false;
-
-  // Mengambil reservasi khusus restoran ini dan mengurutkan FIFO (yang lebih dulu pesan di paling atas)
+  // Reservasi masih memakai data lokal (akan dipindah ke Firestore di tahap berikutnya)
   List<ReservationMap> get _myReservations {
     final list = RestaurantStore.reservations
         .where((r) => r['restaurantId'] == widget.restaurantId)
@@ -44,24 +41,29 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
     return list;
   }
 
-  void _toggleFullBooked(bool val) {
-    setState(() {
-      final resto = _currentRestaurant;
-      if (resto != null) {
-        resto['isFullBooked'] = val;
-      }
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          val
-              ? 'Status restoran diubah menjadi FULL BOOKED.'
-              : 'Status restoran dibuka untuk reservasi.',
+  Future<void> _toggleFullBooked(bool val) async {
+    try {
+      await _firestore.setFullBooked(widget.restaurantId, val);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            val
+                ? 'Status restoran diubah menjadi FULL BOOKED.'
+                : 'Status restoran dibuka untuk reservasi.',
+          ),
+          backgroundColor: val ? Colors.red : Colors.green,
         ),
-        backgroundColor: val ? Colors.red : Colors.green,
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengubah status: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   Future<void> _logout() async {
@@ -92,7 +94,7 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
 
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (context) => const LoginScreen()),
-      (route) => false,
+          (route) => false,
     );
   }
 
@@ -161,275 +163,307 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final resto = _currentRestaurant;
-    final restoName = resto?['name']?.toString() ?? 'Restoran Tidak Dikenal';
-    final restoCategory = resto?['category']?.toString() ?? '';
-    final reservations = _myReservations;
+    return StreamBuilder<RestaurantMap?>(
+      stream: _firestore.streamRestaurant(widget.restaurantId),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(child: Text('Error: ${snapshot.error}')),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
 
-    return Scaffold(
-      backgroundColor: Colors.grey[100],
-      appBar: AppBar(
-        title: const Text('Dashboard Admin Resto',
-            style: AppTextStyles.appBarTitle),
-        backgroundColor: const Color(0xFFFF6B00),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Keluar',
-            onPressed: _logout,
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header nama resto langsung di atas tanpa kotak blok
-            Text(
-              'KELOLA RESTORAN',
-              style: AppTextStyles.caption.copyWith(
-                color: const Color(0xFFFF6B00),
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
+        final resto = snapshot.data;
+        final restoName =
+            resto?['name']?.toString() ?? 'Restoran Tidak Dikenal';
+        final restoCategory = resto?['category']?.toString() ?? '';
+        final isFullBooked = (resto?['isFullBooked'] as bool?) ?? false;
+        final reservations = _myReservations;
+
+        return Scaffold(
+          backgroundColor: Colors.grey[100],
+          appBar: AppBar(
+            title: const Text('Dashboard Admin Resto',
+                style: AppTextStyles.appBarTitle),
+            backgroundColor: const Color(0xFFFF6B00),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.logout),
+                tooltip: 'Keluar',
+                onPressed: _logout,
               ),
-            ),
-            const SizedBox(height: 4),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 6,
+            ],
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  restoName,
-                  style: AppTextStyles.heading1.copyWith(
-                    fontSize: 22,
-                    color: Colors.black87,
+                  'KELOLA RESTORAN',
+                  style: AppTextStyles.caption.copyWith(
+                    color: const Color(0xFFFF6B00),
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
                   ),
                 ),
-                if (restoCategory.isNotEmpty)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF6B00).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      restoCategory,
-                      style: AppTextStyles.caption.copyWith(
-                        color: const Color(0xFFFF6B00),
-                        fontWeight: FontWeight.bold,
+                const SizedBox(height: 4),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 10,
+                  runSpacing: 6,
+                  children: [
+                    Text(
+                      restoName,
+                      style: AppTextStyles.heading1.copyWith(
+                        fontSize: 22,
+                        color: Colors.black87,
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 18),
-
-            // Kotak switch status reservasi / full booked
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _isFullBooked ? Colors.red.shade50 : Colors.green.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: _isFullBooked
-                      ? Colors.red.shade200
-                      : Colors.green.shade200,
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _isFullBooked
-                              ? 'Status: FULL BOOKED 🛑'
-                              : 'Status: MENERIMA RESERVASI 🟢',
-                          style: AppTextStyles.cardTitle.copyWith(
-                            color: _isFullBooked
-                                ? Colors.red.shade800
-                                : Colors.green.shade800,
-                          ),
+                    if (restoCategory.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color:
+                          const Color(0xFFFF6B00).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _isFullBooked
-                              ? 'User tidak bisa melakukan reservasi baru.'
-                              : 'Restoran siap menerima reservasi baru.',
+                        child: Text(
+                          restoCategory,
                           style: AppTextStyles.caption.copyWith(
-                            color: Colors.grey.shade700,
+                            color: const Color(0xFFFF6B00),
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: _isFullBooked,
-                    activeThumbColor: Colors.red,
-                    onChanged: _toggleFullBooked,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            Text(
-              'Daftar Reservasi Masuk (${reservations.length})',
-              style: AppTextStyles.heading2,
-            ),
-            const SizedBox(height: 12),
-
-            reservations.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Text(
-                        'Belum ada reservasi masuk untuk restoran ini.',
-                        style: AppTextStyles.caption,
                       ),
-                    ),
-                  )
-                : ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: reservations.length,
-                    itemBuilder: (context, index) {
-                      final res = reservations[index];
-                      final isPending = res['status'] == 'Pending';
-                      final queueCode = res['queueCode']?.toString() ?? '-';
-                      final queueOrder = index + 1;
+                  ],
+                ),
+                const SizedBox(height: 18),
 
-                      return Card(
-                        color: Colors.white,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
+                // Kotak switch status reservasi / full booked
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color:
+                    isFullBooked ? Colors.red.shade50 : Colors.green.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isFullBooked
+                          ? Colors.red.shade200
+                          : Colors.green.shade200,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isFullBooked
+                                  ? 'Status: FULL BOOKED 🛑'
+                                  : 'Status: MENERIMA RESERVASI 🟢',
+                              style: AppTextStyles.cardTitle.copyWith(
+                                color: isFullBooked
+                                    ? Colors.red.shade800
+                                    : Colors.green.shade800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              isFullBooked
+                                  ? 'User tidak bisa melakukan reservasi baru.'
+                                  : 'Restoran siap menerima reservasi baru.',
+                              style: AppTextStyles.caption.copyWith(
+                                color: Colors.grey.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: isFullBooked,
+                        activeThumbColor: Colors.red,
+                        onChanged: _toggleFullBooked,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                Text(
+                  'Daftar Reservasi Masuk (${reservations.length})',
+                  style: AppTextStyles.heading2,
+                ),
+                const SizedBox(height: 12),
+
+                reservations.isEmpty
+                    ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Text(
+                      'Belum ada reservasi masuk untuk restoran ini.',
+                      style: AppTextStyles.caption,
+                    ),
+                  ),
+                )
+                    : ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: reservations.length,
+                  itemBuilder: (context, index) {
+                    final res = reservations[index];
+                    final isPending = res['status'] == 'Pending';
+                    final queueCode =
+                        res['queueCode']?.toString() ?? '-';
+                    final queueOrder = index + 1;
+
+                    return Card(
+                      color: Colors.white,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment:
+                              MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding:
+                                        const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4),
+                                        margin: const EdgeInsets.only(
+                                            right: 8),
+                                        decoration: BoxDecoration(
+                                          color:
+                                          const Color(0xFFFF6B00),
+                                          borderRadius:
+                                          BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          '#$queueOrder',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              res['name'].toString(),
+                                              style: AppTextStyles
+                                                  .cardTitle,
+                                            ),
+                                            Text(
+                                              'Kode Antrian: $queueCode',
+                                              style: AppTextStyles
+                                                  .caption
+                                                  .copyWith(
+                                                color: const Color(
+                                                    0xFFFF6B00),
+                                                fontWeight:
+                                                FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                StatusBadge(
+                                    status: res['status'].toString()),
+                              ],
+                            ),
+                            const Divider(),
+                            Text(
+                                '📅 Tanggal & Jam: ${res['date']} pukul ${res['time']}',
+                                style: AppTextStyles.body),
+                            Text(
+                                '👥 Jumlah Tamu: ${res['guests']} Orang',
+                                style: AppTextStyles.body),
+                            if (res['notes'] != null &&
+                                res['notes'].toString().isNotEmpty)
+                              Text('📝 Catatan: ${res['notes']}',
+                                  style: AppTextStyles.body),
+                            if (res['status'] == 'Rejected' &&
+                                res['rejectReason']
+                                    .toString()
+                                    .isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Alasan Penolakan: ${res['rejectReason']}',
+                                style: AppTextStyles.caption.copyWith(
+                                  color: Colors.red,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            ],
+                            if (isPending) ...[
+                              const SizedBox(height: 12),
                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Expanded(
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 4),
-                                          margin:
-                                              const EdgeInsets.only(right: 8),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFFF6B00),
-                                            borderRadius:
-                                                BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            '#$queueOrder',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                res['name'].toString(),
-                                                style: AppTextStyles.cardTitle,
-                                              ),
-                                              Text(
-                                                'Kode Antrian: $queueCode',
-                                                style: AppTextStyles.caption
-                                                    .copyWith(
-                                                  color:
-                                                      const Color(0xFFFF6B00),
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
+                                    child: OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
+                                          foregroundColor: Colors.red),
+                                      onPressed: () =>
+                                          _showRejectDialog(
+                                              res['id'].toString()),
+                                      child: Text('Tolak',
+                                          style:
+                                          AppTextStyles.bodyBold),
                                     ),
                                   ),
-                                  StatusBadge(
-                                      status: res['status'].toString()),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.green,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      onPressed: () => _updateStatus(
+                                          res['id'].toString(),
+                                          'Accepted'),
+                                      child: Text('Terima',
+                                          style: AppTextStyles.button),
+                                    ),
+                                  ),
                                 ],
                               ),
-                              const Divider(),
-                              Text(
-                                  '📅 Tanggal & Jam: ${res['date']} pukul ${res['time']}',
-                                  style: AppTextStyles.body),
-                              Text('👥 Jumlah Tamu: ${res['guests']} Orang',
-                                  style: AppTextStyles.body),
-                              if (res['notes'] != null &&
-                                  res['notes'].toString().isNotEmpty)
-                                Text('📝 Catatan: ${res['notes']}',
-                                    style: AppTextStyles.body),
-                              if (res['status'] == 'Rejected' &&
-                                  res['rejectReason'].toString().isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Alasan Penolakan: ${res['rejectReason']}',
-                                  style: AppTextStyles.caption.copyWith(
-                                    color: Colors.red,
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                ),
-                              ],
-                              if (isPending) ...[
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: OutlinedButton(
-                                        style: OutlinedButton.styleFrom(
-                                            foregroundColor: Colors.red),
-                                        onPressed: () => _showRejectDialog(
-                                            res['id'].toString()),
-                                        child: Text('Tolak',
-                                            style: AppTextStyles.bodyBold),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.green,
-                                          foregroundColor: Colors.white,
-                                        ),
-                                        onPressed: () => _updateStatus(
-                                            res['id'].toString(), 'Accepted'),
-                                        child: Text('Terima',
-                                            style: AppTextStyles.button),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
                             ],
-                          ),
+                          ],
                         ),
-                      );
-                    },
-                  ),
-          ],
-        ),
-      ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
