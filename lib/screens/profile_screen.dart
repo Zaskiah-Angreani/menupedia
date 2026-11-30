@@ -106,7 +106,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   MaterialPageRoute(
                     builder: (context) => EditProfileScreen(
                       initialName: UserData.name,
-                      initialEmail: UserData.email,
                       initialPhone: UserData.phone,
                       initialCity: UserData.city,
                     ),
@@ -118,7 +117,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 if (updatedData != null) {
                   setState(() {
                     UserData.name = updatedData['name'];
-                    UserData.email = updatedData['email'];
                     UserData.phone = updatedData['phone'];
                     UserData.city = updatedData['city'];
                   });

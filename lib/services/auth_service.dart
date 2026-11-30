@@ -63,6 +63,26 @@ class AuthService {
     restaurantId = null;
   }
 
+  /// Simpan perubahan profil ke Firestore dan UserData.
+  Future<void> updateProfile({
+    required String name,
+    required String phone,
+    required String city,
+  }) async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return;
+
+    await _db.collection('users').doc(uid).update({
+      'name': name,
+      'phone': phone,
+      'city': city,
+    });
+
+    UserData.name = name;
+    UserData.phone = phone;
+    UserData.city = city;
+  }
+
   static String errorMessage(FirebaseAuthException e) {
     switch (e.code) {
       case 'email-already-in-use':
