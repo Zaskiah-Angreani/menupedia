@@ -67,23 +67,24 @@ class _AdminScreenState extends State<AdminScreen> {
       orElse: () => 'Nusantara',
     );
 
+    // Jumlah baris menu mengikuti data yang ada (restoran baru mulai dari 5 baris kosong)
     final List<dynamic> existingMenus = restaurant?['menus'] ?? [];
-    final List<TextEditingController> menuNameControllers = List.generate(
-      5,
-          (i) => TextEditingController(
+    final List<TextEditingController> menuNameControllers = [];
+    final List<TextEditingController> menuPriceControllers = [];
+
+    final initialCount = existingMenus.isNotEmpty ? existingMenus.length : 5;
+    for (int i = 0; i < initialCount; i++) {
+      menuNameControllers.add(TextEditingController(
         text: i < existingMenus.length
             ? existingMenus[i]['name'].toString()
             : '',
-      ),
-    );
-    final List<TextEditingController> menuPriceControllers = List.generate(
-      5,
-          (i) => TextEditingController(
+      ));
+      menuPriceControllers.add(TextEditingController(
         text: i < existingMenus.length
             ? existingMenus[i]['price'].toString()
             : '',
-      ),
-    );
+      ));
+    }
 
     showDialog(
       context: context,
@@ -91,9 +92,7 @@ class _AdminScreenState extends State<AdminScreen> {
         builder: (context, setDialogState) {
           return AlertDialog(
             title: Text(
-              isEditing
-                  ? 'Edit Restoran & 5 Menu'
-                  : 'Tambah Restoran & Menu Baru',
+              isEditing ? 'Edit Restoran & Menu' : 'Tambah Restoran & Menu Baru',
               style: AppTextStyles.heading2,
             ),
             content: SizedBox(
@@ -133,13 +132,14 @@ class _AdminScreenState extends State<AdminScreen> {
                     ),
                     const SizedBox(height: 16),
                     const Divider(),
-                    const Text(
-                      'Daftar 5 Menu Hidangan:',
+                    Text(
+                      'Daftar Menu Hidangan (${menuNameControllers.length} menu):',
                       style: AppTextStyles.bodyBold,
                     ),
                     const SizedBox(height: 10),
-                    ...List.generate(5, (index) {
+                    ...List.generate(menuNameControllers.length, (index) {
                       return Padding(
+                        key: ObjectKey(menuNameControllers[index]),
                         padding: const EdgeInsets.only(bottom: 10.0),
                         child: Row(
                           children: [
@@ -161,10 +161,46 @@ class _AdminScreenState extends State<AdminScreen> {
                                 outlined: true,
                               ),
                             ),
+                            IconButton(
+                              tooltip: 'Hapus menu',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.remove_circle_outline,
+                                  color: Colors.redAccent),
+                              onPressed: menuNameControllers.length <= 1
+                                  ? null
+                                  : () {
+                                setDialogState(() {
+                                  menuNameControllers
+                                      .removeAt(index)
+                                      .dispose();
+                                  menuPriceControllers
+                                      .removeAt(index)
+                                      .dispose();
+                                });
+                              },
+                            ),
                           ],
                         ),
                       );
                     }),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () {
+                          setDialogState(() {
+                            menuNameControllers.add(TextEditingController());
+                            menuPriceControllers.add(TextEditingController());
+                          });
+                        },
+                        icon: const Icon(Icons.add_circle_outline,
+                            color: Color(0xFFFF6B00)),
+                        label: Text(
+                          'Tambah Menu',
+                          style: AppTextStyles.bodyBold
+                              .copyWith(color: const Color(0xFFFF6B00)),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -185,7 +221,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   }
 
                   final List<RestaurantMap> updatedMenus = [];
-                  for (int i = 0; i < 5; i++) {
+                  for (int i = 0; i < menuNameControllers.length; i++) {
                     final mName = menuNameControllers[i].text.trim();
                     final mPrice =
                         int.tryParse(menuPriceControllers[i].text.trim()) ?? 0;

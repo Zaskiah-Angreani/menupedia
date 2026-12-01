@@ -15,9 +15,22 @@ class FirestoreService {
       _col.doc(id).snapshots().map(
               (d) => d.exists ? {...d.data()!, 'id': d.id} : null);
 
-  Future<void> addRestaurant(RestaurantMap data) {
+  Future<void> addRestaurant(RestaurantMap data) async {
     final map = {...data}..remove('id');
-    return _col.add(map);
+
+    // Cari nomor resto_XX tertinggi, lalu pakai nomor berikutnya
+    final snap = await _col.get();
+    int maxNum = 0;
+    for (final d in snap.docs) {
+      final m = RegExp(r'^resto_(\d+)$').firstMatch(d.id);
+      if (m != null) {
+        final n = int.parse(m.group(1)!);
+        if (n > maxNum) maxNum = n;
+      }
+    }
+
+    final newId = 'resto_${(maxNum + 1).toString().padLeft(2, '0')}';
+    await _col.doc(newId).set(map);
   }
 
   Future<void> updateRestaurant(String id, RestaurantMap data) {
