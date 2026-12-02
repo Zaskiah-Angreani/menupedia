@@ -16,6 +16,60 @@ class ReservationCard extends StatelessWidget {
     required this.onDelete,
   });
 
+  String get _type => reservation['type']?.toString() ?? 'booking';
+  bool get _hasBooking => _type != 'order';
+  bool get _hasOrder => _type != 'booking';
+
+  String get _typeLabel {
+    switch (_type) {
+      case 'order':
+        return 'Pesanan Makanan';
+      case 'booking_order':
+        return 'Reservasi + Pesanan';
+      default:
+        return 'Reservasi Meja';
+    }
+  }
+
+  Widget _orderItemsSection() {
+    final items = (reservation['items'] as List?) ?? [];
+    final total = (reservation['total'] as num?) ?? 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final it in items)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text('${it['qty']}x ${it['name']}',
+                      style: AppTextStyles.body),
+                ),
+                Text('Rp ${(it['price'] * it['qty']).toStringAsFixed(0)}',
+                    style: AppTextStyles.bodyBold),
+              ],
+            ),
+          ),
+        const Divider(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Total (termasuk pajak & layanan)',
+                style: AppTextStyles.caption),
+            Text(
+              'Rp ${total.toStringAsFixed(0)}',
+              style: AppTextStyles.bodyBold
+                  .copyWith(color: const Color(0xFFFF6B00)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   void _showTicketDetailDialog(BuildContext context) {
     final String status = reservation['status']?.toString() ?? 'Pending';
     final String queueCode = reservation['queueCode']?.toString() ?? '-';
@@ -64,15 +118,23 @@ class ReservationCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Divider(height: 24),
               _detailRow('Restoran', reservation['restaurantName'].toString()),
+              _detailRow('Jenis', _typeLabel),
               _detailRow('Nama Pemesan', reservation['name'].toString()),
-              _detailRow('Tanggal', reservation['date'].toString()),
-              _detailRow('Jam', '${reservation['time']} WIB'),
-              _detailRow('Jumlah Orang', '${reservation['guests']} Orang'),
+              if (_hasBooking) ...[
+                _detailRow('Tanggal', reservation['date'].toString()),
+                _detailRow('Jam', '${reservation['time']} WIB'),
+                _detailRow('Jumlah Orang', '${reservation['guests']} Orang'),
+              ],
               if (reservation['notes'] != null &&
                   reservation['notes'].toString().isNotEmpty)
                 _detailRow('Catatan', reservation['notes'].toString()),
+              if (_hasOrder) ...[
+                const Divider(height: 20),
+                const Text('Pesanan', style: AppTextStyles.bodyBold),
+                const SizedBox(height: 6),
+                _orderItemsSection(),
+              ],
               if (status == 'Rejected' && rejectReason.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Container(
@@ -161,7 +223,7 @@ class ReservationCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Kode Antrian: $queueCode',
+                        '$_typeLabel • Kode: $queueCode',
                         style: AppTextStyles.caption.copyWith(
                           fontWeight: FontWeight.bold,
                           color: Colors.black87,
@@ -178,28 +240,38 @@ class ReservationCard extends StatelessWidget {
               children: [
                 const Icon(Icons.person, size: 16, color: Colors.grey),
                 const SizedBox(width: 8),
-                Text('Pemesan: ${reservation['name']}', style: AppTextStyles.body),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                const Icon(Icons.group, size: 16, color: Colors.grey),
-                const SizedBox(width: 8),
-                Text('Jumlah Kursi: ${reservation['guests']} Orang',
+                Text('Pemesan: ${reservation['name']}',
                     style: AppTextStyles.body),
               ],
             ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                const Icon(Icons.calendar_today, size: 16, color: Colors.grey),
-                const SizedBox(width: 8),
-                Text(
-                    'Waktu: ${reservation['date']} pukul ${reservation['time']}',
-                    style: AppTextStyles.body),
-              ],
-            ),
+            if (_hasBooking) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(Icons.group, size: 16, color: Colors.grey),
+                  const SizedBox(width: 8),
+                  Text('Jumlah Kursi: ${reservation['guests']} Orang',
+                      style: AppTextStyles.body),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(Icons.calendar_today,
+                      size: 16, color: Colors.grey),
+                  const SizedBox(width: 8),
+                  Text(
+                      'Waktu: ${reservation['date']} pukul ${reservation['time']}',
+                      style: AppTextStyles.body),
+                ],
+              ),
+            ],
+            if (_hasOrder) ...[
+              const SizedBox(height: 10),
+              Text('Pesanan:', style: AppTextStyles.bodyBold),
+              const SizedBox(height: 4),
+              _orderItemsSection(),
+            ],
             if (reservation['notes'] != null &&
                 reservation['notes'].toString().isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -262,12 +334,14 @@ class ReservationCard extends StatelessWidget {
                     side: const BorderSide(color: Color(0xFFFF6B00)),
                   ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: allowAction ? onEdit : null,
-                  icon: const Icon(Icons.edit, size: 16),
-                  label: Text('Edit', style: AppTextStyles.bodyBold),
-                  style: OutlinedButton.styleFrom(foregroundColor: Colors.blue),
-                ),
+                if (_hasBooking)
+                  OutlinedButton.icon(
+                    onPressed: allowAction ? onEdit : null,
+                    icon: const Icon(Icons.edit, size: 16),
+                    label: Text('Edit', style: AppTextStyles.bodyBold),
+                    style:
+                    OutlinedButton.styleFrom(foregroundColor: Colors.blue),
+                  ),
                 OutlinedButton.icon(
                   onPressed: allowAction ? onDelete : null,
                   icon: const Icon(Icons.delete, size: 16),

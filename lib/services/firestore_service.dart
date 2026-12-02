@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/restaurant_store.dart';
+import 'dart:math';
 
 class FirestoreService {
   final _col = FirebaseFirestore.instance.collection('restaurants');
@@ -50,6 +51,12 @@ class FirestoreService {
       batch.set(_col.doc(r['id'] as String), map);
     }
     await batch.commit();
+  }
+
+  static String generateQueueCode(String restaurantId, {String prefix = 'MP'}) {
+    final shortId = restaurantId.replaceAll('resto_', '');
+    final randomNum = 1000 + Random().nextInt(9000);
+    return '$prefix-$shortId-$randomNum';
   }
 
   final _resCol = FirebaseFirestore.instance.collection('reservations');

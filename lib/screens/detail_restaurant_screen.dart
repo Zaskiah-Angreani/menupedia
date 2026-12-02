@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../models/user_data.dart';
+import '../services/firestore_service.dart';
 import '../widgets/app_text_styles.dart';
 import '../widgets/primary_button.dart';
 import 'reservation_form_screen.dart';
@@ -24,15 +27,22 @@ class DetailRestaurantScreen extends StatefulWidget {
 class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
   late List<MenuItem> menuList;
 
+  // Draft reservasi meja yang menunggu pilihan menu
+  // (alur "booking dulu, lalu pesan makanan")
+  Map<String, dynamic>? _pendingBooking;
+
+  bool get _isFullBooked =>
+      (widget.restaurant['isFullBooked'] as bool?) ?? false;
+
   @override
   void initState() {
     super.initState();
     menuList = List<MenuItem>.from(
       widget.restaurant['menus'].map((menu) => {
-            'name': menu['name'],
-            'price': menu['price'],
-            'qty': 0,
-          }),
+        'name': menu['name'],
+        'price': menu['price'],
+        'qty': 0,
+      }),
     );
   }
 
@@ -45,6 +55,175 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
     });
   }
 
+  Future<bool?> _askYesNo({
+    required String title,
+    required String message,
+    required String yesText,
+    required String noText,
+  }) {
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text(title, style: AppTextStyles.heading2),
+        content: Text(message, style: AppTextStyles.body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(noText, style: AppTextStyles.caption),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFFF6B00),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(yesText, style: AppTextStyles.button),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Menyimpan satu transaksi ke Firestore:
+  // order (makanan saja), booking (meja saja), atau booking_order (keduanya)
+  Future<bool> _saveTransaction({
+    Map<String, dynamic>? order,
+    Map<String, dynamic>? booking,
+  }) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return false;
+
+    final restoId = widget.restaurant['id']?.toString() ?? 'resto_01';
+    final type = (booking != null && order != null)
+        ? 'booking_order'
+        : (booking != null ? 'booking' : 'order');
+
+    final data = <String, dynamic>{
+      'userId': uid,
+      'restaurantId': restoId,
+      'restaurantName': widget.restaurant['name'],
+      'type': type,
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+      'queueCode': FirestoreService.generateQueueCode(restoId,
+          prefix: booking != null ? 'MP' : 'OD'),
+      'status': 'Pending',
+      'rejectReason': '',
+      'name': UserData.name.isEmpty ? 'Pelanggan' : UserData.name,
+      ...?booking,
+      ...?order,
+    };
+
+    try {
+      await FirestoreService().addReservation(data);
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return false;
+    }
+  }
+
+  void _finish(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.green),
+    );
+    Navigator.pop(context);
+    widget.onNavigateToHistory();
+  }
+
+  // Alur A: dimulai dari pesan makanan
+  Future<void> _onConfirmOrder(Map<String, dynamic> order) async {
+    // Sudah ada draft reservasi -> simpan gabungan tanpa bertanya lagi
+    if (_pendingBooking != null) {
+      final ok = await _saveTransaction(order: order, booking: _pendingBooking);
+      if (ok) {
+        _pendingBooking = null;
+        _finish('Pesanan & reservasi meja berhasil disimpan!');
+      }
+      return;
+    }
+
+    // Restoran full booked -> hanya pesanan makanan
+    if (_isFullBooked) {
+      final ok = await _saveTransaction(order: order);
+      if (ok) _finish('Pesanan berhasil dibuat!');
+      return;
+    }
+
+    final wantBooking = await _askYesNo(
+      title: 'Sekalian booking tempat?',
+      message:
+      'Pesananmu sudah siap. Mau sekalian reservasi meja di ${widget.restaurant['name']}?',
+      yesText: 'Ya, booking tempat',
+      noText: 'Tidak, pesan saja',
+    );
+
+    if (wantBooking != true) {
+      final ok = await _saveTransaction(order: order);
+      if (ok) _finish('Pesanan berhasil dibuat!');
+      return;
+    }
+
+    if (!mounted) return;
+    final booking = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ReservationFormScreen(
+          restaurant: widget.restaurant,
+          buttonText: 'Simpan Pesanan & Reservasi',
+        ),
+      ),
+    );
+    // Kalau form ditutup tanpa menyimpan, pesanan belum tersimpan
+    if (booking == null) return;
+
+    final ok = await _saveTransaction(order: order, booking: booking);
+    if (ok) _finish('Pesanan & reservasi meja berhasil disimpan!');
+  }
+
+  // Alur B: dimulai dari reservasi meja
+  Future<void> _startBookingFlow() async {
+    final booking = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ReservationFormScreen(
+          restaurant: widget.restaurant,
+          buttonText: 'Lanjut',
+        ),
+      ),
+    );
+    if (booking == null || !mounted) return;
+
+    final wantOrder = await _askYesNo(
+      title: 'Sekalian pesan makanan?',
+      message:
+      'Reservasi mejamu sudah diisi. Mau sekalian memilih menu makanan?',
+      yesText: 'Ya, pilih menu',
+      noText: 'Tidak, reservasi saja',
+    );
+    if (!mounted) return;
+
+    if (wantOrder == true) {
+      setState(() => _pendingBooking = booking);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pilih menu, lalu tekan tombol pesan di bawah.'),
+        ),
+      );
+      return;
+    }
+
+    final ok = await _saveTransaction(booking: booking);
+    if (ok) _finish('Reservasi berhasil disimpan ke riwayat!');
+  }
+
   void _showOrderReceipt(
       BuildContext context,
       List<MenuItem> items,
@@ -53,6 +232,16 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
       double tax,
       double service) {
     final orderedItems = items.where((item) => item['qty'] > 0).toList();
+
+    final orderData = <String, dynamic>{
+      'items': orderedItems
+          .map((i) => {'name': i['name'], 'price': i['price'], 'qty': i['qty']})
+          .toList(),
+      'subtotal': subtotal,
+      'tax': tax,
+      'service': service,
+      'total': grandTotal,
+    };
 
     showModalBottomSheet(
       context: context,
@@ -156,12 +345,12 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
               ),
               const SizedBox(height: 24),
               PrimaryButton(
-                text: 'Konfirmasi Pembayaran',
+                text: _pendingBooking != null
+                    ? 'Konfirmasi Pesanan & Reservasi'
+                    : 'Konfirmasi Pembayaran',
                 onPressed: () {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Pesanan berhasil dibuat!')),
-                  );
+                  _onConfirmOrder(orderData);
                 },
               ),
             ],
@@ -174,15 +363,14 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
   @override
   Widget build(BuildContext context) {
     int totalItems =
-        menuList.fold(0, (sum, item) => sum + (item['qty'] as int));
+    menuList.fold(0, (sum, item) => sum + (item['qty'] as int));
     double subtotal = menuList.fold(
         0.0, (sum, item) => sum + (item['price'] * item['qty']));
     double tax = subtotal * 0.10;
     double service = subtotal > 0 ? 5000.0 : 0.0;
     double grandTotal = subtotal + tax + service;
 
-    final bool isFullBooked =
-        (widget.restaurant['isFullBooked'] as bool?) ?? false;
+    final bool isFullBooked = _isFullBooked;
 
     return Scaffold(
       body: CustomScrollView(
@@ -238,6 +426,57 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                     style: AppTextStyles.caption,
                   ),
                   const Divider(height: 32),
+                  if (_pendingBooking != null) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: Colors.orange.withValues(alpha: 0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Reservasi meja: ${_pendingBooking!['date']} pukul ${_pendingBooking!['time']} • ${_pendingBooking!['guests']} orang',
+                            style: AppTextStyles.bodyBold,
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Pilih menu lalu tekan tombol pesan. Reservasi baru tersimpan bersama pesananmu.',
+                            style: AppTextStyles.caption,
+                          ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              TextButton(
+                                onPressed: () =>
+                                    setState(() => _pendingBooking = null),
+                                child: const Text('Batalkan reservasi',
+                                    style: TextStyle(color: Colors.red)),
+                              ),
+                              TextButton(
+                                onPressed: () async {
+                                  final booking = _pendingBooking!;
+                                  final ok =
+                                  await _saveTransaction(booking: booking);
+                                  if (ok) {
+                                    _pendingBooking = null;
+                                    _finish(
+                                        'Reservasi berhasil disimpan ke riwayat!');
+                                  }
+                                },
+                                child: const Text('Simpan reservasi saja'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const Text('Menu Pilihan', style: AppTextStyles.heading2),
                   const SizedBox(height: 12),
                   ListView.builder(
@@ -311,18 +550,18 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                     onPressed: totalItems == 0
                         ? null
                         : () {
-                            _showOrderReceipt(context, menuList, grandTotal,
-                                subtotal, tax, service);
-                          },
+                      _showOrderReceipt(context, menuList, grandTotal,
+                          subtotal, tax, service);
+                    },
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor:
-                          isFullBooked ? Colors.red : const Color(0xFFFF6B00),
+                      isFullBooked ? Colors.red : const Color(0xFFFF6B00),
                       side: BorderSide(
                         color:
-                            isFullBooked ? Colors.red : const Color(0xFFFF6B00),
+                        isFullBooked ? Colors.red : const Color(0xFFFF6B00),
                       ),
                       minimumSize: const Size(double.infinity, 50),
                       shape: RoundedRectangleBorder(
@@ -336,38 +575,10 @@ class _DetailRestaurantScreenState extends State<DetailRestaurantScreen> {
                           : 'Buat Reservasi Meja Sekarang',
                       style: AppTextStyles.button.copyWith(
                         color:
-                            isFullBooked ? Colors.red : const Color(0xFFFF6B00),
+                        isFullBooked ? Colors.red : const Color(0xFFFF6B00),
                       ),
                     ),
-                    onPressed: isFullBooked
-                        ? null
-                        : () async {
-                            final hasilReservasi = await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => ReservationFormScreen(
-                                  restaurant: widget.restaurant,
-                                ),
-                              ),
-                            );
-
-                            if (hasilReservasi != null) {
-                              widget.onReservationAdded(hasilReservasi);
-
-                              if (!context.mounted) return;
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                      'Reservasi berhasil disimpan ke riwayat!'),
-                                  backgroundColor: Colors.green,
-                                ),
-                              );
-
-                              Navigator.pop(context);
-                              widget.onNavigateToHistory();
-                            }
-                          },
+                    onPressed: isFullBooked ? null : _startBookingFlow,
                   ),
                 ],
               ),
