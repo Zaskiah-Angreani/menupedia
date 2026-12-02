@@ -17,14 +17,6 @@ class ReservationHistoryScreen extends StatefulWidget {
 class _ReservationHistoryScreenState extends State<ReservationHistoryScreen> {
   final _firestore = FirestoreService();
 
-  bool _canModify(DateTime? rawDate) {
-    if (rawDate == null) return true;
-    final now = DateTime.now();
-    final difference =
-        rawDate.difference(DateTime(now.year, now.month, now.day)).inDays;
-    return difference >= 1;
-  }
-
   void _showEditDialog(ReservationItem reservation) {
     final nameController = TextEditingController(text: reservation['name']);
     final notesController = TextEditingController(text: reservation['notes']);
@@ -181,11 +173,8 @@ class _ReservationHistoryScreenState extends State<ReservationHistoryScreen> {
             itemCount: reservations.length,
             itemBuilder: (context, index) {
               final res = reservations[index];
-              final bool allowAction = _canModify(res['rawDate']);
-
               return ReservationCard(
                 reservation: res,
-                allowAction: allowAction,
                 onEdit: () => _showEditDialog(res),
                 onDelete: () => _delete(res['id']),
               );

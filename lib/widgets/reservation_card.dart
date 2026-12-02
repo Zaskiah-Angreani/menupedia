@@ -4,18 +4,17 @@ import 'status_badge.dart';
 
 class ReservationCard extends StatelessWidget {
   final Map<String, dynamic> reservation;
-  final bool allowAction;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const ReservationCard({
     super.key,
     required this.reservation,
-    required this.allowAction,
     required this.onEdit,
     required this.onDelete,
   });
 
+  String get _status => reservation['status']?.toString() ?? 'Pending';
   String get _type => reservation['type']?.toString() ?? 'booking';
   bool get _hasBooking => _type != 'order';
   bool get _hasOrder => _type != 'booking';
@@ -30,6 +29,29 @@ class ReservationCard extends StatelessWidget {
         return 'Reservasi Meja';
     }
   }
+
+  // Selisih hari antara tanggal reservasi dan hari ini (null kalau tidak ada tanggal)
+  int? get _daysFromToday {
+    final raw = reservation['rawDate'];
+    if (raw is! DateTime) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return DateTime(raw.year, raw.month, raw.day).difference(today).inDays;
+  }
+
+  bool get _isPastDate => (_daysFromToday ?? 0) < 0;
+
+  // Edit: hanya reservasi meja yang masih Pending dan tanggalnya minimal besok
+  bool get _canEdit {
+    final days = _daysFromToday;
+    return _hasBooking && _status == 'Pending' && days != null && days >= 1;
+  }
+
+  // Hapus/batalkan: boleh, kecuali reservasi untuk hari ini
+  bool get _canDelete => _daysFromToday != 0;
+
+  String get _deleteLabel =>
+      (_isPastDate || _status != 'Pending') ? 'Hapus' : 'Batalkan';
 
   Widget _orderItemsSection() {
     final items = (reservation['items'] as List?) ?? [];
@@ -71,7 +93,7 @@ class ReservationCard extends StatelessWidget {
   }
 
   void _showTicketDetailDialog(BuildContext context) {
-    final String status = reservation['status']?.toString() ?? 'Pending';
+    final String status = _status;
     final String queueCode = reservation['queueCode']?.toString() ?? '-';
     final String rejectReason = reservation['rejectReason']?.toString() ?? '';
 
@@ -118,6 +140,7 @@ class ReservationCard extends StatelessWidget {
                   ],
                 ),
               ),
+              const Divider(height: 24),
               _detailRow('Restoran', reservation['restaurantName'].toString()),
               _detailRow('Jenis', _typeLabel),
               _detailRow('Nama Pemesan', reservation['name'].toString()),
@@ -195,7 +218,7 @@ class ReservationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String status = reservation['status']?.toString() ?? 'Pending';
+    final String status = _status;
     final String rejectReason = reservation['rejectReason']?.toString() ?? '';
     final String queueCode = reservation['queueCode']?.toString() ?? '-';
 
@@ -268,7 +291,7 @@ class ReservationCard extends StatelessWidget {
             ],
             if (_hasOrder) ...[
               const SizedBox(height: 10),
-              Text('Pesanan:', style: AppTextStyles.bodyBold),
+              const Text('Pesanan:', style: AppTextStyles.bodyBold),
               const SizedBox(height: 4),
               _orderItemsSection(),
             ],
@@ -309,11 +332,11 @@ class ReservationCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 16),
-            if (!allowAction)
+            if (!_canDelete)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: Text(
-                  '*Melewati batas H-1 (tidak dapat diedit/dibatalkan)',
+                  '*Reservasi hari ini sudah melewati batas H-1 (tidak dapat dibatalkan)',
                   style: AppTextStyles.caption.copyWith(
                     color: Colors.red,
                     fontSize: 11,
@@ -334,20 +357,22 @@ class ReservationCard extends StatelessWidget {
                     side: const BorderSide(color: Color(0xFFFF6B00)),
                   ),
                 ),
-                if (_hasBooking)
+                if (_canEdit)
                   OutlinedButton.icon(
-                    onPressed: allowAction ? onEdit : null,
+                    onPressed: onEdit,
                     icon: const Icon(Icons.edit, size: 16),
                     label: Text('Edit', style: AppTextStyles.bodyBold),
                     style:
                     OutlinedButton.styleFrom(foregroundColor: Colors.blue),
                   ),
-                OutlinedButton.icon(
-                  onPressed: allowAction ? onDelete : null,
-                  icon: const Icon(Icons.delete, size: 16),
-                  label: Text('Batalkan', style: AppTextStyles.bodyBold),
-                  style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                ),
+                if (_canDelete)
+                  OutlinedButton.icon(
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete, size: 16),
+                    label: Text(_deleteLabel, style: AppTextStyles.bodyBold),
+                    style:
+                    OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                  ),
               ],
             ),
           ],
