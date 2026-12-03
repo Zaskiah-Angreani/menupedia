@@ -101,7 +101,10 @@ class GroqChatService {
       )
       ..writeln()
       ..writeln(
-        'Gaya bahasa: bahasa Indonesia yang ramah, sopan, singkat, dan jelas. Gunakan bullet point jika merekomendasikan beberapa restoran/menu.',
+        'Gaya bahasa: bahasa Indonesia yang ramah, sopan, singkat, dan jelas.',
+      )
+      ..writeln(
+        'FORMAT TEKS (WAJIB): Tulis sebagai teks biasa (plain text) TANPA format Markdown. JANGAN gunakan tanda bintang (*, **, ***), pagar (#), atau backtick (`). Untuk daftar pilihan, gunakan tanda hubung (-) atau angka (1., 2.) saja.',
       )
       ..writeln()
       ..writeln('Daftar restoran MenuPedia saat ini:');
@@ -130,6 +133,19 @@ class GroqChatService {
       'Prioritaskan data restoran dan menu di atas saat menjawab pertanyaan kuliner/booking. Jika makanan yang ditanya tidak ada di daftar, katakan belum tersedia di daftar MenuPedia lalu tawarkan alternatif yang mirip dari daftar.',
     );
     return buffer.toString();
+  }
+
+  /// Membersihkan format Markdown (seperti **teks**, ***teks**, * bullet, # heading)
+  /// agar tampilan chat tetap rapi sebagai teks biasa.
+  static String sanitizeReply(String text) {
+    var cleaned = text.replaceAllMapped(
+      RegExp(r'^(\s*)\*\s+', multiLine: true),
+      (m) => '${m.group(1) ?? ''}- ',
+    );
+    cleaned = cleaned.replaceAll(RegExp(r'^\s*#{1,6}\s+', multiLine: true), '');
+    cleaned = cleaned.replaceAll('*', '');
+    cleaned = cleaned.replaceAll('`', '');
+    return cleaned.trim();
   }
 
   /// Mengirim riwayat percakapan ke Groq Chat Completions API dan mengembalikan balasan teks.
@@ -192,7 +208,7 @@ class GroqChatService {
         if (content == null || content.trim().isEmpty) {
           throw Exception('Agent Nyamnyam tidak menerima isi balasan dari Groq.');
         }
-        return content.trim();
+        return sanitizeReply(content);
       }
 
       final errorObj = decoded['error'];

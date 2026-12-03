@@ -35,7 +35,8 @@ GROQ_MODEL=openai/gpt-oss-120b
           'choices': [
             {
               'message': {
-                'content': 'Coba Soto Medan Kesawan, ratingnya 4.8!',
+                'content':
+                    '* ***Soto Medan Kesawan***, ratingnya **4.8**!\n## Menu Favorit',
               }
             }
           ]
@@ -62,7 +63,7 @@ GROQ_MODEL=openai/gpt-oss-120b
 
     expect(find.text('Rekomendasi soto enak'), findsOneWidget);
     expect(
-      find.text('Coba Soto Medan Kesawan, ratingnya 4.8!'),
+      find.text('- Soto Medan Kesawan, ratingnya 4.8!\nMenu Favorit'),
       findsOneWidget,
     );
   });
