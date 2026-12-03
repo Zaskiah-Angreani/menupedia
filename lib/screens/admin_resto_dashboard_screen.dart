@@ -20,12 +20,7 @@ class AdminRestoDashboardScreen extends StatefulWidget {
 }
 
 class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
-  final _firestore = FirestoreService();
-
-  late final Stream<RestaurantMap?> _restaurantStream =
-  _firestore.streamRestaurant(widget.restaurantId);
-  late final Stream<List<ReservationMap>> _reservationsStream =
-  _firestore.streamRestaurantReservations(widget.restaurantId);
+  final FirestoreService _firestore = FirestoreService();
 
   Future<void> _toggleFullBooked(bool val) async {
     try {
@@ -45,7 +40,7 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengubah status: $e'),
+          content: Text('Gagal update status: $e'),
           backgroundColor: Colors.red,
         ),
       );
@@ -80,22 +75,28 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
 
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (context) => const LoginScreen()),
-          (route) => false,
+      (route) => false,
     );
   }
 
-  Future<void> _updateStatus(String reservationId, String newStatus,
-      {String reason = ''}) async {
+  Future<void> _updateStatus(
+    String reservationId,
+    String newStatus, {
+    String reason = '',
+  }) async {
     try {
-      await _firestore.setReservationStatus(reservationId, newStatus,
-          reason: reason);
+      await _firestore.setReservationStatus(
+        reservationId,
+        newStatus,
+        reason: reason,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             newStatus == 'Accepted'
-                ? 'Pesanan diterima!'
-                : 'Pesanan ditolak.',
+                ? 'Reservasi diterima!'
+                : 'Reservasi ditolak.',
           ),
           backgroundColor: newStatus == 'Accepted' ? Colors.green : Colors.red,
         ),
@@ -104,7 +105,7 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memperbarui status: $e'),
+          content: Text('Gagal memperbarui reservasi: $e'),
           backgroundColor: Colors.red,
         ),
       );
@@ -117,7 +118,7 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Tolak Pesanan', style: AppTextStyles.heading2),
+        title: const Text('Tolak Reservasi', style: AppTextStyles.heading2),
         content: TextField(
           controller: reasonController,
           style: AppTextStyles.body,
@@ -135,11 +136,14 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red, foregroundColor: Colors.white),
-            onPressed: () {
+            onPressed: () async {
               if (reasonController.text.trim().isNotEmpty) {
-                _updateStatus(reservationId, 'Rejected',
-                    reason: reasonController.text.trim());
                 Navigator.pop(context);
+                await _updateStatus(
+                  reservationId,
+                  'Rejected',
+                  reason: reasonController.text.trim(),
+                );
               }
             },
             child: const Text('Tolak', style: AppTextStyles.button),
@@ -149,401 +153,311 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
     );
   }
 
-  String _typeLabel(String type) {
-    switch (type) {
-      case 'order':
-        return 'Pesanan Makanan';
-      case 'booking_order':
-        return 'Reservasi + Pesanan';
-      default:
-        return 'Reservasi Meja';
-    }
-  }
-
-  Widget _buildItems(ReservationMap res) {
-    final items = (res['items'] as List?) ?? [];
-    final total = (res['total'] as num?) ?? 0;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 6),
-        const Text('🍽️ Pesanan:', style: AppTextStyles.bodyBold),
-        for (final it in items)
-          Padding(
-            padding: const EdgeInsets.only(left: 22, top: 2),
-            child: Text('${it['qty']}x ${it['name']}',
-                style: AppTextStyles.body),
-          ),
-        Padding(
-          padding: const EdgeInsets.only(left: 22, top: 4),
-          child: Text(
-            'Total: Rp ${total.toStringAsFixed(0)}',
-            style: AppTextStyles.bodyBold
-                .copyWith(color: const Color(0xFFFF6B00)),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<RestaurantMap?>(
-      stream: _restaurantStream,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Scaffold(
-            body: Center(child: Text('Error: ${snapshot.error}')),
-          );
-        }
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-
-        final resto = snapshot.data;
-        final restoName =
-            resto?['name']?.toString() ?? 'Restoran Tidak Dikenal';
-        final restoCategory = resto?['category']?.toString() ?? '';
-        final isFullBooked = (resto?['isFullBooked'] as bool?) ?? false;
-
-        return Scaffold(
-          backgroundColor: Colors.grey[100],
-          appBar: AppBar(
-            title: const Text('Dashboard Resto v2',
-                style: AppTextStyles.appBarTitle),
-            backgroundColor: const Color(0xFFFF6B00),
-            foregroundColor: Colors.white,
-            elevation: 0,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.logout),
-                tooltip: 'Keluar',
-                onPressed: _logout,
-              ),
-            ],
+    return Scaffold(
+      backgroundColor: Colors.grey[100],
+      appBar: AppBar(
+        title: const Text('Dashboard Admin Resto',
+            style: AppTextStyles.appBarTitle),
+        backgroundColor: const Color(0xFFFF6B00),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Keluar',
+            onPressed: _logout,
           ),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'KELOLA RESTORAN',
-                  style: AppTextStyles.caption.copyWith(
-                    color: const Color(0xFFFF6B00),
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 10,
-                  runSpacing: 6,
+        ],
+      ),
+      body: StreamBuilder<RestaurantMap?>(
+        stream: _firestore.streamRestaurant(widget.restaurantId),
+        builder: (context, restoSnapshot) {
+          final fallbackResto =
+              RestaurantStore.getRestaurantById(widget.restaurantId);
+          final resto = restoSnapshot.data ?? fallbackResto;
+
+          final restoName =
+              resto?['name']?.toString() ?? 'Restoran Tidak Dikenal';
+          final restoCategory = resto?['category']?.toString() ?? '';
+          final isFullBooked = (resto?['isFullBooked'] as bool?) ?? false;
+
+          return StreamBuilder<List<ReservationMap>>(
+            stream: _firestore.streamRestaurantReservations(widget.restaurantId),
+            builder: (context, resSnapshot) {
+              final reservations = resSnapshot.data ?? <ReservationMap>[];
+
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      restoName,
-                      style: AppTextStyles.heading1.copyWith(
-                        fontSize: 22,
-                        color: Colors.black87,
+                      'KELOLA RESTORAN',
+                      style: AppTextStyles.caption.copyWith(
+                        color: const Color(0xFFFF6B00),
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
                       ),
                     ),
-                    if (restoCategory.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color:
-                          const Color(0xFFFF6B00).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          restoCategory,
-                          style: AppTextStyles.caption.copyWith(
-                            color: const Color(0xFFFF6B00),
-                            fontWeight: FontWeight.bold,
+                    const SizedBox(height: 4),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 6,
+                      children: [
+                        Text(
+                          restoName,
+                          style: AppTextStyles.heading1.copyWith(
+                            fontSize: 22,
+                            color: Colors.black87,
                           ),
                         ),
+                        if (restoCategory.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF6B00)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              restoCategory,
+                              style: AppTextStyles.caption.copyWith(
+                                color: const Color(0xFFFF6B00),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isFullBooked
+                            ? Colors.red.shade50
+                            : Colors.green.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isFullBooked
+                              ? Colors.red.shade200
+                              : Colors.green.shade200,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isFullBooked
+                                      ? 'Status: FULL BOOKED 🛑'
+                                      : 'Status: MENERIMA RESERVASI 🟢',
+                                  style: AppTextStyles.cardTitle.copyWith(
+                                    color: isFullBooked
+                                        ? Colors.red.shade800
+                                        : Colors.green.shade800,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  isFullBooked
+                                      ? 'User tidak bisa melakukan reservasi baru.'
+                                      : 'Restoran siap menerima reservasi baru.',
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: Colors.grey.shade700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            value: isFullBooked,
+                            activeThumbColor: Colors.red,
+                            onChanged: _toggleFullBooked,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Daftar Reservasi Masuk (${reservations.length})',
+                      style: AppTextStyles.heading2,
+                    ),
+                    const SizedBox(height: 12),
+                    if (resSnapshot.connectionState ==
+                            ConnectionState.waiting &&
+                        !resSnapshot.hasData)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else if (reservations.isEmpty)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 32),
+                          child: Text(
+                            'Belum ada reservasi masuk untuk restoran ini.',
+                            style: AppTextStyles.caption,
+                          ),
+                        ),
+                      )
+                    else
+                      ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: reservations.length,
+                        itemBuilder: (context, index) {
+                          final res = reservations[index];
+                          final isPending = res['status'] == 'Pending';
+                          final queueCode =
+                              res['queueCode']?.toString() ?? '-';
+                          final queueOrder = index + 1;
+
+                          return Card(
+                            color: Colors.white,
+                            margin: const EdgeInsets.only(bottom: 12),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4),
+                                              margin: const EdgeInsets.only(
+                                                  right: 8),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFFF6B00),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                '#$queueOrder',
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    res['name'].toString(),
+                                                    style:
+                                                        AppTextStyles.cardTitle,
+                                                  ),
+                                                  Text(
+                                                    'Kode Antrian: $queueCode',
+                                                    style: AppTextStyles.caption
+                                                        .copyWith(
+                                                      color: const Color(
+                                                          0xFFFF6B00),
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      StatusBadge(
+                                          status: res['status'].toString()),
+                                    ],
+                                  ),
+                                  const Divider(),
+                                  Text(
+                                      '📅 Tanggal & Jam: ${res['date']} pukul ${res['time']}',
+                                      style: AppTextStyles.body),
+                                  Text(
+                                      '👥 Jumlah Tamu: ${res['guests']} Orang',
+                                      style: AppTextStyles.body),
+                                  if (res['notes'] != null &&
+                                      res['notes'].toString().isNotEmpty)
+                                    Text('📝 Catatan: ${res['notes']}',
+                                        style: AppTextStyles.body),
+                                  if (res['status'] == 'Rejected' &&
+                                      res['rejectReason'] != null &&
+                                      res['rejectReason']
+                                          .toString()
+                                          .isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Alasan Penolakan: ${res['rejectReason']}',
+                                      style: AppTextStyles.caption.copyWith(
+                                        color: Colors.red,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ],
+                                  if (isPending) ...[
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: OutlinedButton(
+                                            style: OutlinedButton.styleFrom(
+                                                foregroundColor: Colors.red),
+                                            onPressed: () => _showRejectDialog(
+                                                res['id'].toString()),
+                                            child: Text('Tolak',
+                                                style: AppTextStyles.bodyBold),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Colors.green,
+                                              foregroundColor: Colors.white,
+                                            ),
+                                            onPressed: () => _updateStatus(
+                                                res['id'].toString(),
+                                                'Accepted'),
+                                            child: Text('Terima',
+                                                style: AppTextStyles.button),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
                   ],
                 ),
-                const SizedBox(height: 18),
-
-                // Kotak switch status reservasi / full booked
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: isFullBooked
-                        ? Colors.red.shade50
-                        : Colors.green.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isFullBooked
-                          ? Colors.red.shade200
-                          : Colors.green.shade200,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isFullBooked
-                                  ? 'Status: FULL BOOKED 🛑'
-                                  : 'Status: MENERIMA RESERVASI 🟢',
-                              style: AppTextStyles.cardTitle.copyWith(
-                                color: isFullBooked
-                                    ? Colors.red.shade800
-                                    : Colors.green.shade800,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              isFullBooked
-                                  ? 'User tidak bisa melakukan reservasi baru.'
-                                  : 'Restoran siap menerima reservasi baru.',
-                              style: AppTextStyles.caption.copyWith(
-                                color: Colors.grey.shade700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Switch(
-                        value: isFullBooked,
-                        activeThumbColor: Colors.red,
-                        onChanged: _toggleFullBooked,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                StreamBuilder<List<ReservationMap>>(
-                  stream: _reservationsStream,
-                  builder: (context, resSnap) {
-                    if (resSnap.hasError) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Text('Error: ${resSnap.error}'),
-                      );
-                    }
-                    if (!resSnap.hasData) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    }
-
-                    final reservations = resSnap.data!;
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Daftar Pesanan Masuk (${reservations.length})',
-                          style: AppTextStyles.heading2,
-                        ),
-                        const SizedBox(height: 12),
-                        reservations.isEmpty
-                            ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 32),
-                            child: Text(
-                              'Belum ada pesanan masuk untuk restoran ini.',
-                              style: AppTextStyles.caption,
-                            ),
-                          ),
-                        )
-                            : ListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: reservations.length,
-                          itemBuilder: (context, index) {
-                            final res = reservations[index];
-                            final type =
-                                res['type']?.toString() ?? 'booking';
-                            final hasBooking = type != 'order';
-                            final hasOrder = type != 'booking';
-                            final status =
-                                res['status']?.toString() ?? 'Pending';
-                            final isPending = status == 'Pending';
-                            final queueCode =
-                                res['queueCode']?.toString() ?? '-';
-                            final rejectReason =
-                                res['rejectReason']?.toString() ?? '';
-                            final queueOrder = index + 1;
-
-                            return Card(
-                              color: Colors.white,
-                              margin: const EdgeInsets.only(bottom: 12),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                  BorderRadius.circular(12)),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14.0),
-                                child: Column(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment:
-                                      MainAxisAlignment
-                                          .spaceBetween,
-                                      children: [
-                                        Expanded(
-                                          child: Row(
-                                            children: [
-                                              Container(
-                                                padding: const EdgeInsets
-                                                    .symmetric(
-                                                    horizontal: 8,
-                                                    vertical: 4),
-                                                margin:
-                                                const EdgeInsets.only(
-                                                    right: 8),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(
-                                                      0xFFFF6B00),
-                                                  borderRadius:
-                                                  BorderRadius
-                                                      .circular(6),
-                                                ),
-                                                child: Text(
-                                                  '#$queueOrder',
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontWeight:
-                                                    FontWeight.bold,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                  CrossAxisAlignment
-                                                      .start,
-                                                  children: [
-                                                    Text(
-                                                      res['name']
-                                                          .toString(),
-                                                      style:
-                                                      AppTextStyles
-                                                          .cardTitle,
-                                                    ),
-                                                    Text(
-                                                      '${_typeLabel(type)} • $queueCode',
-                                                      style: AppTextStyles
-                                                          .caption
-                                                          .copyWith(
-                                                        color: const Color(
-                                                            0xFFFF6B00),
-                                                        fontWeight:
-                                                        FontWeight
-                                                            .bold,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        StatusBadge(status: status),
-                                      ],
-                                    ),
-                                    const Divider(),
-                                    if (hasBooking) ...[
-                                      Text(
-                                          '📅 Tanggal & Jam: ${res['date']} pukul ${res['time']}',
-                                          style: AppTextStyles.body),
-                                      Text(
-                                          '👥 Jumlah Tamu: ${res['guests']} Orang',
-                                          style: AppTextStyles.body),
-                                    ],
-                                    if (res['notes'] != null &&
-                                        res['notes']
-                                            .toString()
-                                            .isNotEmpty)
-                                      Text('📝 Catatan: ${res['notes']}',
-                                          style: AppTextStyles.body),
-                                    if (hasOrder) _buildItems(res),
-                                    if (status == 'Rejected' &&
-                                        rejectReason.isNotEmpty) ...[
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        'Alasan Penolakan: $rejectReason',
-                                        style:
-                                        AppTextStyles.caption.copyWith(
-                                          color: Colors.red,
-                                          fontStyle: FontStyle.italic,
-                                        ),
-                                      ),
-                                    ],
-                                    if (isPending) ...[
-                                      const SizedBox(height: 12),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: OutlinedButton(
-                                              style: OutlinedButton
-                                                  .styleFrom(
-                                                  foregroundColor:
-                                                  Colors.red),
-                                              onPressed: () =>
-                                                  _showRejectDialog(
-                                                      res['id']
-                                                          .toString()),
-                                              child: Text('Tolak',
-                                                  style: AppTextStyles
-                                                      .bodyBold),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: ElevatedButton(
-                                              style: ElevatedButton
-                                                  .styleFrom(
-                                                backgroundColor:
-                                                Colors.green,
-                                                foregroundColor:
-                                                Colors.white,
-                                              ),
-                                              onPressed: () =>
-                                                  _updateStatus(
-                                                      res['id']
-                                                          .toString(),
-                                                      'Accepted'),
-                                              child: Text('Terima',
-                                                  style: AppTextStyles
-                                                      .button),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }
