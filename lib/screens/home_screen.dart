@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../models/restaurant_store.dart';
 import '../services/firestore_service.dart';
 import '../widgets/app_text_styles.dart';
+import '../widgets/featured_restaurant_slider.dart';
 import '../widgets/restaurant_card.dart';
 import 'detail_restaurant_screen.dart';
 import 'reservation_history_screen.dart';
@@ -21,7 +23,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _firestore = FirestoreService();
   late final Stream<List<RestaurantItem>> _restaurantsStream =
-  _firestore.streamRestaurants();
+      _firestore.streamRestaurants();
 
   String selectedCategory = 'Semua';
   String searchQuery = '';
@@ -58,27 +60,70 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openDetailRestaurant(RestaurantItem restaurant) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DetailRestaurantScreen(
+          restaurant: restaurant,
+          onReservationAdded: (newReservation) {
+            setState(() {
+              globalReservations.add(newReservation);
+            });
+          },
+          onNavigateToHistory: _openReservationHistory,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: Colors.grey[50],
       appBar: AppBar(
         backgroundColor: Colors.white,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        surfaceTintColor: Colors.white,
+        title: Row(
           children: [
-            Text('Lokasi Pengiriman', style: AppTextStyles.caption),
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    'Medan, Sumatera Utara',
-                    style: AppTextStyles.cardTitle,
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFF6B00).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.restaurant_menu_rounded,
+                color: Color(0xFFFF6B00),
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'MenuPedia',
                     overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.bitter(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.black87,
+                      height: 1.1,
+                    ),
                   ),
-                ),
-                Icon(Icons.keyboard_arrow_down, color: Colors.black),
-              ],
+                  Text(
+                    'Medan, Sumatera Utara',
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption.copyWith(
+                      fontSize: 10.5,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -139,29 +184,43 @@ class _HomeScreenState extends State<HomeScreen> {
             return matchesCategory && matchesSearch;
           }).toList();
 
+          final sliderRestaurants =
+              filteredRestaurants.isNotEmpty ? filteredRestaurants : restaurants;
+
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
-                  onChanged: (value) => setState(() => searchQuery = value),
-                  style: AppTextStyles.body,
-                  decoration: InputDecoration(
-                    hintText: 'Cari restoran atau kafe di Medan...',
-                    hintStyle: AppTextStyles.caption,
-                    prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: Colors.grey.shade200),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.03),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: TextField(
+                    onChanged: (value) => setState(() => searchQuery = value),
+                    style: AppTextStyles.body,
+                    decoration: const InputDecoration(
+                      hintText: 'Cari restoran atau kafe di Medan...',
+                      hintStyle: AppTextStyles.caption,
+                      prefixIcon: Icon(Icons.search, color: Colors.grey),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 20),
-                const Text('Kategori', style: AppTextStyles.heading2),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 SizedBox(
                   height: 40,
                   child: ListView.builder(
@@ -175,9 +234,20 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: ChoiceChip(
                           label: Text(cat),
                           selected: isSelected,
+                          showCheckmark: false,
                           selectedColor: const Color(0xFFFF6B00),
+                          backgroundColor: Colors.white,
+                          side: BorderSide(
+                            color: isSelected
+                                ? const Color(0xFFFF6B00)
+                                : Colors.grey.shade300,
+                          ),
+                          shape: const StadiumBorder(),
                           labelStyle: AppTextStyles.body.copyWith(
-                            color: isSelected ? Colors.white : Colors.black,
+                            color: isSelected ? Colors.white : Colors.black87,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.normal,
                           ),
                           onSelected: (selected) {
                             setState(() => selectedCategory = cat);
@@ -187,6 +257,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
                 ),
+                if (sliderRestaurants.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  FeaturedRestaurantSlider(
+                    restaurants: sliderRestaurants,
+                    onTapRestaurant: _openDetailRestaurant,
+                  ),
+                ],
                 const SizedBox(height: 20),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -200,40 +277,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 10),
                 filteredRestaurants.isEmpty
                     ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(32.0),
-                    child: Text('Restoran tidak ditemukan.',
-                        style: AppTextStyles.caption),
-                  ),
-                )
+                        child: Padding(
+                          padding: EdgeInsets.all(32.0),
+                          child: Text('Restoran tidak ditemukan.',
+                              style: AppTextStyles.caption),
+                        ),
+                      )
                     : ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: filteredRestaurants.length,
-                  itemBuilder: (context, index) {
-                    final restaurant = filteredRestaurants[index];
-                    return RestaurantCard(
-                      restaurant: restaurant,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => DetailRestaurantScreen(
-                              restaurant: restaurant,
-                              onReservationAdded: (newReservation) {
-                                setState(() {
-                                  globalReservations.add(newReservation);
-                                });
-                              },
-                              onNavigateToHistory:
-                              _openReservationHistory,
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: filteredRestaurants.length,
+                        itemBuilder: (context, index) {
+                          final restaurant = filteredRestaurants[index];
+                          return RestaurantCard(
+                            restaurant: restaurant,
+                            onTap: () => _openDetailRestaurant(restaurant),
+                          );
+                        },
+                      ),
               ],
             ),
           );
