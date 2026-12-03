@@ -83,6 +83,7 @@ class AuthService {
     required String name,
     required String email,
     required String password,
+    String phone = '',
   }) async {
     final cred = await _auth.createUserWithEmailAndPassword(
       email: email,
@@ -91,7 +92,7 @@ class AuthService {
     await _db.collection('users').doc(cred.user!.uid).set({
       'name': name,
       'email': email,
-      'phone': '',
+      'phone': phone,
       'city': '',
       'role': 'user',
       'restaurantId': null,

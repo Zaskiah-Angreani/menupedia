@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
-import 'login_screen.dart';
+import 'welcome_screen.dart';
 import 'home_screen.dart';
 import 'admin_screen.dart';
 import 'admin_resto_dashboard_screen.dart';
@@ -23,7 +23,7 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _goNext() async {
     await Future.delayed(const Duration(seconds: 3));
 
-    Widget next = const LoginScreen();
+    Widget next = const WelcomeScreen();
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       try {
