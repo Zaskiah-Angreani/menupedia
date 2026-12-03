@@ -286,7 +286,7 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      'Daftar Reservasi Masuk (${reservations.length})',
+                      'Daftar Pesanan & Reservasi Masuk (${reservations.length})',
                       style: AppTextStyles.heading2,
                     ),
                     const SizedBox(height: 12),
@@ -304,7 +304,7 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
                         child: Padding(
                           padding: EdgeInsets.symmetric(vertical: 32),
                           child: Text(
-                            'Belum ada reservasi masuk untuk restoran ini.',
+                            'Belum ada pesanan atau reservasi masuk untuk restoran ini.',
                             style: AppTextStyles.caption,
                           ),
                         ),
@@ -320,6 +320,17 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
                           final queueCode =
                               res['queueCode']?.toString() ?? '-';
                           final queueOrder = index + 1;
+                          final items = (res['items'] as List?) ?? const [];
+                          final hasItems = items.isNotEmpty;
+                          final type = res['type']?.toString() ??
+                              (hasItems ? 'order' : 'booking');
+                          final hasBooking =
+                              type != 'order' && res['date'] != null;
+                          final hasOrder = type != 'booking' || hasItems;
+                          final typeLabel = (hasBooking && hasOrder)
+                              ? 'Reservasi + Pesanan'
+                              : (hasOrder ? 'Pesanan Makanan' : 'Reservasi Meja');
+                          final total = (res['total'] as num?) ?? 0;
 
                           return Card(
                             color: Colors.white,
@@ -370,7 +381,7 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
                                                         AppTextStyles.cardTitle,
                                                   ),
                                                   Text(
-                                                    'Kode Antrian: $queueCode',
+                                                    '$typeLabel • Antrian: $queueCode',
                                                     style: AppTextStyles.caption
                                                         .copyWith(
                                                       color: const Color(
@@ -390,12 +401,63 @@ class _AdminRestoDashboardScreenState extends State<AdminRestoDashboardScreen> {
                                     ],
                                   ),
                                   const Divider(),
-                                  Text(
-                                      '📅 Tanggal & Jam: ${res['date']} pukul ${res['time']}',
-                                      style: AppTextStyles.body),
-                                  Text(
-                                      '👥 Jumlah Tamu: ${res['guests']} Orang',
-                                      style: AppTextStyles.body),
+                                  if (hasBooking) ...[
+                                    Text(
+                                      '📅 Tanggal & Jam: ${res['date'] ?? '-'} pukul ${res['time'] ?? '-'}',
+                                      style: AppTextStyles.body,
+                                    ),
+                                    Text(
+                                      '👥 Jumlah Tamu: ${res['guests'] ?? '-'} Orang',
+                                      style: AppTextStyles.body,
+                                    ),
+                                  ],
+                                  if (hasOrder) ...[
+                                    if (hasBooking) const SizedBox(height: 8),
+                                    const Text(
+                                      '🍽️ Pesanan Menu:',
+                                      style: AppTextStyles.bodyBold,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    for (final item in items)
+                                      if (item is Map)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 2.0),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  '${item['qty'] ?? 1}x ${item['name'] ?? '-'}',
+                                                  style: AppTextStyles.body,
+                                                ),
+                                              ),
+                                              Text(
+                                                'Rp ${(((item['price'] as num?) ?? 0) * ((item['qty'] as num?) ?? 1)).toStringAsFixed(0)}',
+                                                style: AppTextStyles.bodyBold,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        const Text(
+                                          'Total (termasuk pajak & layanan)',
+                                          style: AppTextStyles.caption,
+                                        ),
+                                        Text(
+                                          'Rp ${total.toStringAsFixed(0)}',
+                                          style: AppTextStyles.bodyBold.copyWith(
+                                            color: const Color(0xFFFF6B00),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                   if (res['notes'] != null &&
                                       res['notes'].toString().isNotEmpty)
                                     Text('📝 Catatan: ${res['notes']}',
