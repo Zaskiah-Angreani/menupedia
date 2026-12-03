@@ -6,6 +6,7 @@ import '../widgets/restaurant_card.dart';
 import 'detail_restaurant_screen.dart';
 import 'reservation_history_screen.dart';
 import 'profile_screen.dart';
+import 'agent_nyamnyam_screen.dart';
 
 typedef ReservationItem = Map<String, dynamic>;
 typedef RestaurantItem = Map<String, dynamic>;
@@ -24,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String selectedCategory = 'Semua';
   String searchQuery = '';
+  List<RestaurantItem> _latestRestaurants = const [];
 
   final List<String> categories = [
     'Semua',
@@ -35,6 +37,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Reservasi lokal masih dipakai dashboard admin resto (dipindah di tahap berikutnya)
   List<ReservationItem> get globalReservations => RestaurantStore.reservations;
+
+  void _openAgentNyamnyam() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AgentNyamnyamScreen(
+          restaurants: _latestRestaurants,
+        ),
+      ),
+    );
+  }
 
   void _openReservationHistory() {
     Navigator.push(
@@ -57,13 +70,35 @@ class _HomeScreenState extends State<HomeScreen> {
             Text('Lokasi Pengiriman', style: AppTextStyles.caption),
             Row(
               children: [
-                Text('Medan, Sumatera Utara', style: AppTextStyles.cardTitle),
+                Flexible(
+                  child: Text(
+                    'Medan, Sumatera Utara',
+                    style: AppTextStyles.cardTitle,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 Icon(Icons.keyboard_arrow_down, color: Colors.black),
               ],
             ),
           ],
         ),
         actions: [
+          IconButton(
+            icon: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFF6B00).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.smart_toy_rounded,
+                color: Color(0xFFFF6B00),
+                size: 20,
+              ),
+            ),
+            tooltip: 'Agent Nyamnyam',
+            onPressed: _openAgentNyamnyam,
+          ),
           IconButton(
             icon: const Icon(Icons.history, color: Colors.black87),
             tooltip: 'Riwayat Reservasi',
@@ -92,6 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final restaurants = snapshot.data!;
+          _latestRestaurants = restaurants;
           final filteredRestaurants = restaurants.where((item) {
             final matchesCategory = selectedCategory == 'Semua' ||
                 item['category'].toString().trim().toLowerCase() ==

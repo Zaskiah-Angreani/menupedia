@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Environment variables (jangan pernah commit API key)
+.env
+.env.*
+!.env.example
