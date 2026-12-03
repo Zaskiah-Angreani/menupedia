@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../models/restaurant_store.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
@@ -48,10 +49,74 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
-  void _showRestaurantDialog({RestaurantMap? restaurant}) {
+  void _showCreatedAccountDialog({
+    required String restaurantId,
+    required String restaurantName,
+    required String priceRange,
+    required String email,
+    required String password,
+  }) {
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Restoran & Akun Dibuat',
+            style: AppTextStyles.heading2),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Restoran "$restaurantName" ($restaurantId) dan akun Admin Resto berhasil dibuat di Firebase.',
+              style: AppTextStyles.body,
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: const Color(0xFFFF6B00).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Range Harga: $priceRange', style: AppTextStyles.body),
+                  const SizedBox(height: 6),
+                  const Text('Email Admin Resto:', style: AppTextStyles.caption),
+                  SelectableText(email, style: AppTextStyles.bodyBold),
+                  const SizedBox(height: 6),
+                  const Text('Password:', style: AppTextStyles.caption),
+                  SelectableText(password, style: AppTextStyles.bodyBold),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFFF6B00),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Tutup', style: AppTextStyles.button),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showRestaurantDialog({
+    RestaurantMap? restaurant,
+    int? predictedNextNumber,
+  }) {
     final isEditing = restaurant != null;
     final nameController =
     TextEditingController(text: restaurant?['name'] ?? '');
+    bool isSaving = false;
 
     const List<String> categoryOptions = [
       'Nusantara',
@@ -107,6 +172,57 @@ class _AdminScreenState extends State<AdminScreen> {
                       labelText: 'Nama Restoran',
                       outlined: true,
                     ),
+                    if (!isEditing) ...[
+                      const SizedBox(height: 10),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: nameController,
+                        builder: (context, value, _) {
+                          final previewNum = predictedNextNumber ?? 1;
+                          final previewEmail =
+                              AuthService.buildAdminRestoEmail(
+                            value.text,
+                            fallbackNumber: previewNum,
+                          );
+                          final previewPass =
+                              AuthService.buildAdminRestoPassword(previewNum);
+                          final previewId =
+                              FirestoreService.formatRestaurantId(previewNum);
+                          return Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Colors.grey.shade300),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Akun Admin Resto Otomatis ($previewId):',
+                                  style: AppTextStyles.caption.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.black87,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Email: $previewEmail',
+                                  style: AppTextStyles.caption
+                                      .copyWith(fontSize: 12),
+                                ),
+                                Text(
+                                  'Password: $previewPass',
+                                  style: AppTextStyles.caption
+                                      .copyWith(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: selectedCategory,
@@ -207,7 +323,7 @@ class _AdminScreenState extends State<AdminScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: isSaving ? null : () => Navigator.pop(context),
                 child: const Text('Batal', style: AppTextStyles.caption),
               ),
               ElevatedButton(
@@ -215,8 +331,17 @@ class _AdminScreenState extends State<AdminScreen> {
                   backgroundColor: const Color(0xFFFF6B00),
                   foregroundColor: Colors.white,
                 ),
-                onPressed: () async {
-                  if (nameController.text.trim().isEmpty) {
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                  final restoName = nameController.text.trim();
+                  if (restoName.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Nama restoran tidak boleh kosong.'),
+                        backgroundColor: Colors.orange,
+                      ),
+                    );
                     return;
                   }
 
@@ -233,55 +358,129 @@ class _AdminScreenState extends State<AdminScreen> {
                     }
                   }
 
+                  if (isEditing && updatedMenus.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Minimal isi 1 menu hidangan.'),
+                        backgroundColor: Colors.orange,
+                      ),
+                    );
+                    return;
+                  }
+
+                  setDialogState(() => isSaving = true);
+
                   try {
                     if (isEditing) {
+                      final updatedPriceRange =
+                          FirestoreService.calculatePriceRange(updatedMenus);
                       await _firestore.updateRestaurant(restaurant['id'], {
-                        'name': nameController.text.trim(),
+                        'name': restoName,
                         'category': selectedCategory,
+                        'price': updatedPriceRange,
                         'menus': updatedMenus,
                       });
-                    } else {
-                      await _firestore.addRestaurant({
-                        'name': nameController.text.trim(),
-                        'category': selectedCategory,
-                        'price': 'Rp20k - Rp75k',
-                        'rating': '4.5',
-                        'image': 'assets/images/tiptop.png',
-                        'isFullBooked': false,
-                        'menus': updatedMenus.isNotEmpty
-                            ? updatedMenus
-                            : [
-                          {
-                            'name': 'Menu Spesial Restoran',
-                            'price': 25000
-                          },
-                          {'name': 'Es Teh Manis', 'price': 5000},
-                        ],
-                      });
-                    }
 
-                    if (!context.mounted) return;
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(isEditing
-                            ? 'Perubahan restoran & menu berhasil disimpan!'
-                            : 'Restoran baru berhasil ditambahkan!'),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
+                      if (!context.mounted) return;
+                      Navigator.pop(context);
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              'Perubahan restoran & menu berhasil disimpan!'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    } else {
+                      final finalMenus = updatedMenus.isNotEmpty
+                          ? updatedMenus
+                          : <RestaurantMap>[
+                              {
+                                'name': 'Menu Spesial Restoran',
+                                'price': 25000,
+                              },
+                              {'name': 'Es Teh Manis', 'price': 5000},
+                            ];
+                      final priceRange =
+                          FirestoreService.calculatePriceRange(finalMenus);
+                      final nextNumber =
+                          await _firestore.getNextRestaurantNumber();
+                      final newId =
+                          FirestoreService.formatRestaurantId(nextNumber);
+                      final adminEmail = AuthService.buildAdminRestoEmail(
+                        restoName,
+                        fallbackNumber: nextNumber,
+                      );
+                      final adminPassword =
+                          AuthService.buildAdminRestoPassword(nextNumber);
+
+                      await AuthService().createAdminRestoAccount(
+                        restaurantId: newId,
+                        restaurantName: restoName,
+                        email: adminEmail,
+                        password: adminPassword,
+                      );
+
+                      await _firestore.addRestaurant(
+                        {
+                          'name': restoName,
+                          'category': selectedCategory,
+                          'price': priceRange,
+                          'rating': '4.5',
+                          'image': 'assets/images/tiptop.png',
+                          'isFullBooked': false,
+                          'menus': finalMenus,
+                        },
+                        customId: newId,
+                      );
+
+                      if (!context.mounted) return;
+                      Navigator.pop(context);
+                      if (!mounted) return;
+                      _showCreatedAccountDialog(
+                        restaurantId: newId,
+                        restaurantName: restoName,
+                        priceRange: priceRange,
+                        email: adminEmail,
+                        password: adminPassword,
+                      );
+                    }
+                  } on FirebaseAuthException catch (e) {
+                    if (context.mounted) {
+                      setDialogState(() => isSaving = false);
+                      final msg = e.code == 'email-already-in-use'
+                          ? 'Email akun admin resto sudah digunakan di Firebase. Gunakan nama restoran yang berbeda.'
+                          : AuthService.errorMessage(e);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(msg),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
                   } catch (e) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Gagal menyimpan: $e'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
+                    if (context.mounted) {
+                      setDialogState(() => isSaving = false);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Gagal menyimpan: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
                   }
                 },
-                child: Text(isEditing ? 'Simpan' : 'Tambah Restoran',
-                    style: AppTextStyles.button),
+                child: isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(isEditing ? 'Simpan' : 'Tambah Restoran',
+                        style: AppTextStyles.button),
               ),
             ],
           );
@@ -474,7 +673,7 @@ class _AdminScreenState extends State<AdminScreen> {
                           style: AppTextStyles.cardTitle,
                         ),
                         subtitle: Text(
-                          'Kategori: ${resto['category']} | ${menus.length} Menu',
+                          '${resto['id']} • ${resto['category']} • ${resto['price'] ?? '-'} (${menus.length} Menu)',
                           style: AppTextStyles.caption,
                         ),
                         trailing: Row(
@@ -542,7 +741,11 @@ class _AdminScreenState extends State<AdminScreen> {
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showRestaurantDialog(),
+        onPressed: () async {
+          final nextNum = await _firestore.getNextRestaurantNumber();
+          if (!mounted) return;
+          _showRestaurantDialog(predictedNextNumber: nextNum);
+        },
         backgroundColor: const Color(0xFFFF6B00),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),

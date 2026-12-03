@@ -16,10 +16,36 @@ class FirestoreService {
       _col.doc(id).snapshots().map(
               (d) => d.exists ? {...d.data()!, 'id': d.id} : null);
 
-  Future<void> addRestaurant(RestaurantMap data) async {
-    final map = {...data}..remove('id');
+  /// Menghitung format range harga (contoh: 'Rp5k - Rp35k') dari daftar menu.
+  static String calculatePriceRange(List<RestaurantMap> menus) {
+    final prices = menus
+        .map((m) => m['price'])
+        .whereType<num>()
+        .map((p) => p.toInt())
+        .where((p) => p > 0)
+        .toList();
 
-    // Cari nomor resto_XX tertinggi, lalu pakai nomor berikutnya
+    if (prices.isEmpty) return 'Rp15k';
+
+    prices.sort();
+    final minPrice = prices.first;
+    final maxPrice = prices.last;
+
+    String formatPrice(int value) {
+      if (value < 1000) return 'Rp$value';
+      if (value % 1000 == 0) return 'Rp${value ~/ 1000}k';
+      final formatted = (value / 1000).toStringAsFixed(1);
+      return 'Rp${formatted.endsWith('.0') ? formatted.substring(0, formatted.length - 2) : formatted}k';
+    }
+
+    if (minPrice == maxPrice) return formatPrice(minPrice);
+    return '${formatPrice(minPrice)} - ${formatPrice(maxPrice)}';
+  }
+
+  static String formatRestaurantId(int number) =>
+      'resto_${number.toString().padLeft(2, '0')}';
+
+  Future<int> getNextRestaurantNumber() async {
     final snap = await _col.get();
     int maxNum = 0;
     for (final d in snap.docs) {
@@ -29,9 +55,14 @@ class FirestoreService {
         if (n > maxNum) maxNum = n;
       }
     }
+    return maxNum + 1;
+  }
 
-    final newId = 'resto_${(maxNum + 1).toString().padLeft(2, '0')}';
+  Future<String> addRestaurant(RestaurantMap data, {String? customId}) async {
+    final map = {...data}..remove('id');
+    final newId = customId ?? formatRestaurantId(await getNextRestaurantNumber());
     await _col.doc(newId).set(map);
+    return newId;
   }
 
   Future<void> updateRestaurant(String id, RestaurantMap data) {
