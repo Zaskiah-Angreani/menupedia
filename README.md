@@ -10,17 +10,17 @@ Proyek ini disusun sebagai **Proyek Akhir / UAS Pemrograman Mobile** — Program
 
 | Keterangan | Isi |
 | :--- | :--- |
-| **Nama Kelompok** | `[Kelompok Serbaguna]` |
-| **Lab** | `[PM 4]` |
+| **Nama Kelompok** | `Kelompok Serbaguna` |
+| **Lab** | `PM 4` |
 
 
 ### Anggota Kelompok 
 
 | No | Nama Lengkap | NIM |
 | :---: | :--- | :--- | 
-| 1 | `[Alya Defira]` | `[241401032]` | 
-| 2 | `[Zaskiah Angreani]` | `[241401098]` | 
-| 3 | `[Agnes Refaya]` | `[241401125]` | 
+| 1 | `Alya Defira` | `241401032` | 
+| 2 | `Zaskiah Angreani` | `241401098` | 
+| 3 | `Agnes Refaya` | `241401125` | 
 ---
 
 ## Ringkasan Aplikasi
